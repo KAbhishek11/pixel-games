@@ -5,6 +5,8 @@ export interface Game {
   onClick(): void;
   /** One-line text shown under the scene. */
   status(): string;
+  /** Optional: the column of the picture to keep in the middle when only part of it is shown (a phone). */
+  lookAt?(): number;
 }
 
 /** A way to play a game (e.g. batting or bowling). */

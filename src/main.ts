@@ -37,6 +37,7 @@ ctx.imageSmoothingEnabled = false;
  * and shrunk smoothly to fill the space exactly.
  */
 const FULL = { x: 0, w: W, h: H };
+let camX = W / 2;                       // where a zoomed-in view is centred; eases toward game.lookAt()
 let view = FULL;                        // the part of the buffer that is shown (always from its top edge)
 let content = FULL;                     // the part the current game actually draws in
 function fit() {
@@ -145,6 +146,7 @@ function select(gameId: string | null, modeId: string | null) {
   gamesEl.hidden = GAMES.length < 2;
   modesEl.hidden = current.modes.length < 2;
   measure();
+  camX = content.x + content.w / 2;
   fit();
 }
 
@@ -210,6 +212,11 @@ function frame(t: number) {
   const dt = Math.max(0, Math.min(0.033, (t - last) / 1000));
   last = t;
   if (!paused) game.update(dt);
+  if (view !== FULL && mode.focus && game.lookAt) {         // zoomed in: pan after the play
+    camX += (game.lookAt() - camX) * Math.min(1, dt * 5);
+    view.x = Math.max(0, Math.min(W - view.w, Math.round(camX - view.w / 2)));
+    setHX(view.x + view.w / 2);
+  }
   ctx.clearRect(0, 0, W, H);
   game.draw(ctx);
   if (paused) drawText(ctx, 'PAUSED', W / 2, view.h - 28, '#fff', { scale: 2, outline: '#2a2a2a', center: true });

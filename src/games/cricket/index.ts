@@ -1,5 +1,5 @@
 import type { Game, GameEntry } from '../../engine/types';
-import { W, sx, sy, setView, rand, clamp, lerp } from '../../engine/iso';
+import { W, sx, sy, setView, rand, clamp, lerp, HX } from '../../engine/iso';
 import { drawPuppet, drawShadow, pose, type Look, type Pose } from '../../engine/puppet';
 import { drawText, textPixels, textWidth } from '../../engine/font';
 import { sfx } from '../../engine/audio';
@@ -568,9 +568,9 @@ export class Cricket implements Game {
         title = this.runs >= TARGET ? 'CPU WINS' : 'YOU WIN!';
         sub = `CPU ${this.runs}/${this.wkts} - TARGET ${TARGET}`;
       }
-      drawText(ctx, title, W / 2, 8, '#3b3b3b', { scale: 2, center: true });
-      drawText(ctx, sub, W / 2, 23, '#8a8a8a', { center: true });
-      if (this.t > 0.8 && Math.floor(this.now * 2.5) % 2) drawText(ctx, 'CLICK TO PLAY AGAIN', W / 2, 33, '#8a8a8a', { center: true });
+      drawText(ctx, title, HX(), 8, '#3b3b3b', { scale: 2, center: true });
+      drawText(ctx, sub, HX(), 23, '#8a8a8a', { center: true });
+      if (this.t > 0.8 && Math.floor(this.now * 2.5) % 2) drawText(ctx, 'CLICK TO PLAY AGAIN', HX(), 33, '#8a8a8a', { center: true });
     }
   }
 
@@ -611,6 +611,12 @@ export class Cricket implements Game {
     });
   }
 
+  /** On a phone the view follows the ball once it is hit, and rests on the pitch otherwise. */
+  lookAt(): number {
+    const b = this.ball, live = this.phase === 'play' || (this.phase === 'between' && this.t < 0.9);
+    return live && b.state !== 'none' ? sx(b.x, b.y) : sx(0, 0);
+  }
+
   status(): string {
     const ov = `${Math.floor(this.balls / 6)}.${this.balls % 6}`;
     if (this.mode === 'bat') {
@@ -623,8 +629,8 @@ export class Cricket implements Game {
 }
 
 const modes = (venue: 'ground' | 'gully') => [
-  { id: 'bat', label: 'Batting', create: () => (setView('iso'), new Cricket('bat', venue)) },
-  { id: 'bowl', label: 'Bowling', create: () => (setView('iso'), new Cricket('bowl', venue)) },
+  { id: 'bat', label: 'Batting', create: () => (setView('iso'), new Cricket('bat', venue)), focus: [116, 364] as [number, number] },
+  { id: 'bowl', label: 'Bowling', create: () => (setView('iso'), new Cricket('bowl', venue)), focus: [116, 364] as [number, number] },
 ];
 export const cricketGames: GameEntry[] = [
   { id: 'cricket', label: 'Cricket', modes: modes('ground') },
