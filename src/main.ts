@@ -1,5 +1,5 @@
 import { W, H } from './engine/iso';
-import { drawText } from './engine/font';
+import { drawText, TOUCH } from './engine/font';
 import { unlockAudio, setWoodVariant } from './engine/audio';
 import type { Game, GameEntry, GameMode } from './engine/types';
 import { cricketGames } from './games/cricket';
@@ -14,7 +14,12 @@ import { gilliGame } from './games/gilli';
 const GAMES: GameEntry[] = [...cricketGames, bowlingGame, soccerGame, hockeyGame, badmintonGame, padelGame, squashGame, gilliGame];
 
 const canvas = document.getElementById('stage') as HTMLCanvasElement;
-const ctx = canvas.getContext('2d')!;
+const screen = canvas.getContext('2d')!;
+const menuEl = document.getElementById('menu') as HTMLDivElement;
+// games draw into a fixed-size buffer; fit() decides how that is put on the screen
+const buffer = document.createElement('canvas');
+buffer.width = W; buffer.height = H;
+const ctx = buffer.getContext('2d')!;
 const gamesEl = document.getElementById('games') as HTMLDivElement;
 const gameBtn = document.getElementById('game-btn') as HTMLButtonElement;
 const gameList = document.getElementById('game-list') as HTMLDivElement;
@@ -22,19 +27,54 @@ const modesEl = document.getElementById('modes') as HTMLDivElement;
 const statusEl = document.getElementById('status') as HTMLDivElement;
 const pauseBtn = document.getElementById('pause-btn') as HTMLButtonElement;
 
-canvas.width = W;
-canvas.height = H;
 ctx.imageSmoothingEnabled = false;
 
-/** Scale by whole device pixels so every art pixel stays square and crisp. */
+/**
+ * Size the game to the space between the menu and the status line.
+ * Normally it is scaled by whole device pixels, so every art pixel stays square
+ * and crisp. On a small screen that can waste a lot of room (a phone often lands
+ * between 2x and 3x), so there the picture is drawn at the next whole size up
+ * and shrunk smoothly to fill the space exactly.
+ */
+const FULL = { x: 0, w: W, h: H };
+let view = FULL;                        // the part of the buffer that is shown (always from its top edge)
+let content = FULL;                     // the part the current game actually draws in
 function fit() {
-  const dpr = window.devicePixelRatio || 1;
-  const s = Math.max(1, Math.floor(Math.min(innerWidth * dpr / W, (innerHeight - 48) * dpr / H)));
-  canvas.style.width = `${W * s / dpr}px`;
-  canvas.style.height = `${H * s / dpr}px`;
+  const dpr = window.devicePixelRatio || 1, cs = getComputedStyle(document.body);
+  const availW = document.body.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const availH = document.body.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - menuEl.offsetHeight
+    - (getComputedStyle(statusEl).position === 'fixed' ? 6 : statusEl.offsetHeight);
+  if (!(availW > 0 && availH > 0)) return;
+  // a narrow screen shows only the part of the picture the game uses, so the scene is as large as it can be
+  const narrow = availW * dpr / W < availH * dpr / H && availW / W < 1.6;
+  view = narrow ? content : FULL;
+  const exact = Math.min(availW * dpr / view.w, availH * dpr / view.h);
+  const whole = Math.max(1, Math.floor(exact));
+  const soft = exact / dpr < 1.6 && exact - whole > 0.08;
+  const shown = soft ? exact : whole, zoom = soft ? Math.ceil(exact) : whole;
+  if (canvas.width !== view.w * zoom || canvas.height !== view.h * zoom) { canvas.width = view.w * zoom; canvas.height = view.h * zoom; }
+  canvas.classList.toggle('soft', soft);
+  canvas.style.width = `${view.w * shown / dpr}px`;
+  canvas.style.height = `${view.h * shown / dpr}px`;
+}
+/**
+ * Find the part of the picture a game draws in, from one frame of it. The sides
+ * are trimmed evenly so the scene stays centred, and the empty strip under the
+ * scene goes; the top stays, because scores and end-of-game text are drawn there.
+ */
+function measure() {
+  ctx.clearRect(0, 0, W, H);
+  game.draw(ctx);
+  const d = ctx.getImageData(0, 0, W, H).data;
+  let lo = W, hi = -1, bottom = -1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3] > 0) { if (x < lo) lo = x; if (x > hi) hi = x; bottom = y; }
+  if (hi < 0) { content = FULL; return; }
+  const half = Math.min(W / 2, Math.max(W / 2 - lo, hi + 1 - W / 2) + 10);
+  content = { x: Math.round(W / 2 - half), w: Math.round(half * 2), h: Math.min(H, bottom + 14) };
 }
 addEventListener('resize', fit);
-fit();
+addEventListener('orientationchange', fit);
+new ResizeObserver(fit).observe(document.body);
 
 let current: GameEntry;
 let mode: GameMode;
@@ -102,6 +142,8 @@ function select(gameId: string | null, modeId: string | null) {
   segment(modesEl, current.modes, mode, (m) => select(current.id, m.id));
   gamesEl.hidden = GAMES.length < 2;
   modesEl.hidden = current.modes.length < 2;
+  measure();
+  fit();
 }
 
 // ---- pause: the button, P or Esc, and automatically when the tab is hidden ----
@@ -147,9 +189,16 @@ function frame(t: number) {
   if (!paused) game.update(dt);
   ctx.clearRect(0, 0, W, H);
   game.draw(ctx);
-  if (paused) drawText(ctx, 'PAUSED', W / 2, H - 28, '#fff', { scale: 2, outline: '#2a2a2a', center: true });
+  if (paused) drawText(ctx, 'PAUSED', W / 2, view.h - 28, '#fff', { scale: 2, outline: '#2a2a2a', center: true });
+  screen.imageSmoothingEnabled = false;
+  screen.clearRect(0, 0, canvas.width, canvas.height);
+  screen.drawImage(buffer, view.x, 0, view.w, view.h, 0, 0, canvas.width, canvas.height);
   const s = paused ? 'paused  ·  click anywhere to resume' : game.status();
-  if (s !== shown) statusEl.textContent = shown = s;
+  if (s !== shown) {
+    shown = s;
+    statusEl.textContent = TOUCH ? s.replace(/\bclick\b/g, 'tap') : s;
+    statusEl.classList.toggle('over', s.includes('play again'));
+  }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

@@ -2,11 +2,15 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>Pixel Games</title>
     <style>
       html, body { height: 100%; margin: 0; }
       body {
+        /* menu, then the game filling what is left, then the status line: nothing overlaps at any size */
+        display: flex; flex-direction: column; height: 100dvh; box-sizing: border-box;
+        padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+        overscroll-behavior: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none;
         background: #fff;
         color: #8a8a8a;
         font: 10px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -16,11 +20,11 @@
         touch-action: none;
         cursor: default;
       }
-      /* the stage sits below the menu bar so nothing drawn at the top of a game runs into it */
-      #app { position: fixed; inset: 42px 0 0 0; display: grid; place-items: center; }
+      #app { flex: 1; min-height: 0; min-width: 0; display: grid; place-items: center; overflow: hidden; }
       #stage { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+      #stage.soft { image-rendering: auto; }   /* small screens: scaled by a fraction, see fit() */
       #menu {
-        position: fixed; top: 10px; left: 0; right: 0; z-index: 2;
+        position: relative; z-index: 2; flex: none; padding: 10px 8px 6px;
         display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap;
       }
       #menu button { font: inherit; font-size: 11px; color: #8a8a8a; border: 0; background: none; cursor: pointer; }
@@ -69,7 +73,42 @@
         font-size: 9px; line-height: 1; display: grid; place-items: center; padding: 0;
       }
       #menu #pause-btn[aria-pressed="true"] { background: #2b2b2b; color: #fff; }
+      /* on a desktop the status line floats over the foot of the page, so the game keeps the full height */
       #status { position: fixed; bottom: 10px; left: 0; right: 0; text-align: center; white-space: pre; }
+
+      /* phones and tablets: finger-sized controls, and a status line big enough to be the scoreboard */
+      @media (pointer: coarse), (max-width: 640px) {
+        /* the game picker and pause share the first row; the role switch gets a full row of its own */
+        #menu { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 10px 12px 4px; max-width: 460px; width: 100%; margin: 0 auto; box-sizing: border-box; }
+        #menu #game-btn { width: 100%; justify-content: space-between; }
+        #modes { grid-column: 1 / -1; grid-row: 2; display: flex; }
+        #modes[hidden] { display: none; }
+        #menu .seg button { flex: 1; }
+        #game-list { right: 0; }
+        #app { flex: none; margin-top: auto; }
+        #status { margin-bottom: auto; }
+        #menu button { font-size: 13px; }
+        #menu button:hover { color: #8a8a8a; }
+        #menu #game-btn { height: 38px; padding: 0 12px 0 14px; border-radius: 11px; color: #2b2b2b; }
+        .seg { border-radius: 11px; }
+        #menu .seg button { padding: 9px 13px; border-radius: 9px; }
+        #menu .seg button[aria-selected="true"] { color: #2b2b2b; }
+        #menu #pause-btn { width: 38px; height: 38px; font-size: 11px; }
+        #game-list { top: 43px; max-height: min(420px, 62dvh); padding: 5px; border-radius: 12px; }
+        #menu #game-list button { padding: 12px 16px 12px 10px; font-size: 14px; border-radius: 9px; }
+        #status {
+          position: static; flex: none;
+          font-size: 13px; line-height: 1.5; color: #5c5c5c; white-space: normal; text-wrap: balance;
+          height: 3em; padding: 10px 14px 12px; overflow: hidden;   /* always room for two lines, so the game never jumps */
+        }
+        #status.over { color: #2b2b2b; font-weight: 600; }
+      }
+      @media (orientation: landscape) and (max-height: 480px) {
+        #menu { padding-top: 6px; display: flex; max-width: none; }
+        #menu #game-btn { width: auto; }
+        #modes { display: inline-flex; }
+        #status { height: 1.5em; white-space: nowrap; text-overflow: ellipsis; padding-bottom: 6px; }
+      }
     </style>
   </head>
   <body>
