@@ -2,6 +2,11 @@
 export const W = 480;
 export const H = 360;
 
+/** Where games centre their scores and messages: the middle of whatever part of the picture is on screen. */
+let hud = W / 2;
+export const HX = () => hud;
+export const setHX = (x: number) => { hud = Math.round(x); };
+
 /** Screen position of world origin. */
 export const OX = 240;
 export const OY = 192;

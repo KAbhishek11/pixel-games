@@ -1,5 +1,5 @@
 import type { Game, GameEntry } from '../../engine/types';
-import { W, H, sx, sy, depth, setView, unproject, hash, vnoise, rand, clamp, lerp, type Cam } from '../../engine/iso';
+import { W, H, HX, sx, sy, depth, setView, unproject, hash, vnoise, rand, clamp, lerp, type Cam } from '../../engine/iso';
 import { SX, SY, wallY, top, wline } from '../../engine/isodraw';
 import { drawPuppet, pose, type Look, type Pose } from '../../engine/puppet';
 import { drawText } from '../../engine/font';
@@ -408,7 +408,7 @@ class Penalty implements Game {
 
     // the five spot kicks so far
     for (let i = 0; i < KICKS; i++) {
-      const X = W / 2 - 19 + i * 8, r = this.results[i];
+      const X = HX() - 19 + i * 8, r = this.results[i];
       ctx.fillStyle = '#3b3b3b'; ctx.fillRect(X, 42, 6, 6);
       ctx.fillStyle = r === undefined ? '#ffffff' : r ? '#4fc46a' : '#e0443f'; ctx.fillRect(X + 1, 43, 4, 4);
     }
@@ -417,9 +417,9 @@ class Penalty implements Game {
     }
     if (this.phase === 'over') {
       const n = this.results.filter(Boolean).length;
-      drawText(ctx, `${n}/${KICKS}`, W / 2, 6, '#3b3b3b', { scale: 2, center: true });
-      drawText(ctx, this.newBest ? 'NEW BEST!' : `BEST ${this.best}`, W / 2, 21, '#8a8a8a', { center: true });
-      if (this.t > 0.8 && Math.floor(now * 2.5) % 2) drawText(ctx, 'CLICK TO PLAY AGAIN', W / 2, 31, '#8a8a8a', { center: true });
+      drawText(ctx, `${n}/${KICKS}`, HX(), 6, '#3b3b3b', { scale: 2, center: true });
+      drawText(ctx, this.newBest ? 'NEW BEST!' : `BEST ${this.best}`, HX(), 21, '#8a8a8a', { center: true });
+      if (this.t > 0.8 && Math.floor(now * 2.5) % 2) drawText(ctx, 'CLICK TO PLAY AGAIN', HX(), 31, '#8a8a8a', { center: true });
     }
   }
 
@@ -435,7 +435,7 @@ class Penalty implements Game {
 export const hockeyGame: GameEntry = {
   id: 'hockey', label: 'Hockey Penalty',
   modes: [
-    { id: 'kick', label: 'Striker', create: () => (setView(CAMS.kick), new Penalty('kick')) },
-    { id: 'save', label: 'Goalkeeper', create: () => (setView(CAMS.save), new Penalty('save')) },
+    { id: 'kick', label: 'Striker', create: () => (setView(CAMS.kick), new Penalty('kick')), focus: [122, 326] },
+    { id: 'save', label: 'Goalkeeper', create: () => (setView(CAMS.save), new Penalty('save')), focus: [196, 400] },
   ],
 };

@@ -1,4 +1,4 @@
-import { W, H } from './engine/iso';
+import { W, H, setHX } from './engine/iso';
 import { drawText, TOUCH } from './engine/font';
 import { unlockAudio, setWoodVariant } from './engine/audio';
 import type { Game, GameEntry, GameMode } from './engine/types';
@@ -46,11 +46,12 @@ function fit() {
     - (getComputedStyle(statusEl).position === 'fixed' ? 6 : statusEl.offsetHeight);
   if (!(availW > 0 && availH > 0)) return;
   // a narrow screen shows only the part of the picture the game uses, so the scene is as large as it can be
-  const narrow = availW * dpr / W < availH * dpr / H && availW / W < 1.6;
+  const narrow = availW / W < 1.6 && availW / content.w < availH / content.h;
   view = narrow ? content : FULL;
+  setHX(view.x + view.w / 2);
   const exact = Math.min(availW * dpr / view.w, availH * dpr / view.h);
   const whole = Math.max(1, Math.floor(exact));
-  const soft = exact / dpr < 1.6 && exact - whole > 0.08;
+  const soft = (narrow || exact / dpr < 1.6) && exact - whole > 0.08;
   const shown = soft ? exact : whole, zoom = soft ? Math.ceil(exact) : whole;
   if (canvas.width !== view.w * zoom || canvas.height !== view.h * zoom) { canvas.width = view.w * zoom; canvas.height = view.h * zoom; }
   canvas.classList.toggle('soft', soft);
@@ -71,6 +72,7 @@ function measure() {
   if (hi < 0) { content = FULL; return; }
   const half = Math.min(W / 2, Math.max(W / 2 - lo, hi + 1 - W / 2) + 10);
   content = { x: Math.round(W / 2 - half), w: Math.round(half * 2), h: Math.min(H, bottom + 14) };
+  if (mode.focus) { content.x = mode.focus[0]; content.w = mode.focus[1] - mode.focus[0]; }   // zoom in on the play
 }
 addEventListener('resize', fit);
 addEventListener('orientationchange', fit);
