@@ -1,5 +1,5 @@
 import type { Game, GameEntry } from '../../engine/types';
-import { W, H, sx, sy, depth, setView, unproject, hash, vnoise, rand, clamp, lerp } from '../../engine/iso';
+import { W, H, HX, sx, sy, depth, setView, unproject, hash, vnoise, rand, clamp, lerp } from '../../engine/iso';
 import { SX, SY, wallX, wallY } from '../../engine/isodraw';
 import { drawPuppet, drawShadow, pose, type Look, type Pose } from '../../engine/puppet';
 import { drawText } from '../../engine/font';
@@ -418,24 +418,24 @@ class Rally implements Game {
     for (const t of TR) if (t.y >= 0) tree(t);
 
     const [ca, cb] = this.calls(), gap = this.kind === 'padel' ? 18 : 14;
-    drawText(ctx, ca, W / 2 - gap, 40, '#c8362f', { scale: 2, center: true });
-    drawText(ctx, '-', W / 2, 43, '#8a8a8a', { center: true });
-    drawText(ctx, cb, W / 2 + gap, 40, '#3f6fd0', { scale: 2, center: true });
-    if (this.kind === 'padel') drawText(ctx, `GAMES ${this.games[0]}-${this.games[1]}`, W / 2, 55, '#8a8a8a', { center: true });
+    drawText(ctx, ca, HX() - gap, 40, '#c8362f', { scale: 2, center: true });
+    drawText(ctx, '-', HX(), 43, '#8a8a8a', { center: true });
+    drawText(ctx, cb, HX() + gap, 40, '#3f6fd0', { scale: 2, center: true });
+    if (this.kind === 'padel') drawText(ctx, `GAMES ${this.games[0]}-${this.games[1]}`, HX(), 55, '#8a8a8a', { center: true });
     if (this.msg && !(this.msg.t > 0.9 && Math.floor(this.msg.t * 20) % 2)) {
       const big = this.msg.color !== '#ffffff';
       drawText(ctx, this.msg.text, this.msg.x, this.msg.y - Math.min(1, this.msg.t * 3) * 8, this.msg.color, { outline: '#22301a', center: true, scale: big ? 2 : 1 });
     }
     if (this.phase === 'over') {
-      drawText(ctx, this.won() === 0 ? 'YOU WIN!' : 'CPU WINS', W / 2, 6, '#3b3b3b', { scale: 2, center: true });
-      drawText(ctx, `LONGEST RALLY ${this.best}`, W / 2, 21, '#8a8a8a', { center: true });
-      if (this.t > 0.8 && Math.floor(now * 2.5) % 2) drawText(ctx, 'CLICK TO PLAY AGAIN', W / 2, 31, '#8a8a8a', { center: true });
+      drawText(ctx, this.won() === 0 ? 'YOU WIN!' : 'CPU WINS', HX(), 6, '#3b3b3b', { scale: 2, center: true });
+      drawText(ctx, `LONGEST RALLY ${this.best}`, HX(), 21, '#8a8a8a', { center: true });
+      if (this.t > 0.8 && Math.floor(now * 2.5) % 2) drawText(ctx, 'CLICK TO PLAY AGAIN', HX(), 31, '#8a8a8a', { center: true });
     }
   }
 
   status(): string {
     const [ca, cb] = this.calls();
-    const sc = this.kind === 'padel' ? `you ${ca}  ·  cpu ${cb}  ·  games ${this.games[0]}-${this.games[1]}  ·  first to ${GAMES} games`
+    const sc = this.kind === 'padel' ? `you ${ca}  ·  cpu ${cb}  ·  games ${this.games[0]}\u2011${this.games[1]} (first to ${GAMES})`
       : `you ${ca}  ·  cpu ${cb}  ·  first to ${WIN}`;
     if (this.phase === 'over') return `${sc}  ·  click to play again`;
     if (this.phase === 'serve' && this.server === 'me') return `${sc}  ·  click to serve`;
@@ -445,9 +445,9 @@ class Rally implements Game {
 
 export const padelGame: GameEntry = {
   id: 'padel', label: 'Padel',
-  modes: [{ id: 'play', label: 'Play', create: () => (setView('iso'), new Rally('padel')) }],
+  modes: [{ id: 'play', label: 'Play', create: () => (setView('iso'), new Rally('padel')), focus: [140, 340] }],
 };
 export const squashGame: GameEntry = {
   id: 'squash', label: 'Squash',
-  modes: [{ id: 'play', label: 'Play', create: () => (setView('iso'), new Rally('squash')) }],
+  modes: [{ id: 'play', label: 'Play', create: () => (setView('iso'), new Rally('squash')), focus: [146, 348] }],
 };

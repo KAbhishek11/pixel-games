@@ -27,11 +27,15 @@ export function textPixels(s: string): [number, number][] {
   return out;
 }
 
+/** On touch screens the prompts say tap, not click. */
+export const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
 export function drawText(
   ctx: CanvasRenderingContext2D, s: string, x: number, y: number, color: string,
   opts: { scale?: number; outline?: string; center?: boolean } = {},
 ) {
   const k = opts.scale ?? 1;
+  if (TOUCH) s = s.replace('CLICK', 'TAP');
   const px = textPixels(s);
   x = Math.round(opts.center ? x - textWidth(s, k) / 2 : x);
   y = Math.round(y);

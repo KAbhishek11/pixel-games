@@ -1,5 +1,5 @@
 import type { Game, GameEntry } from '../../engine/types';
-import { W, H, sx, sy, depth, setView, unproject, hash, vnoise, rand, clamp, lerp } from '../../engine/iso';
+import { W, H, HX, sx, sy, depth, setView, unproject, hash, vnoise, rand, clamp, lerp } from '../../engine/iso';
 import { SX, SY, box } from '../../engine/isodraw';
 import { drawPuppet, drawShadow, pose, type Look, type Pose } from '../../engine/puppet';
 import { drawText } from '../../engine/font';
@@ -282,9 +282,9 @@ class GilliDanda implements Game {
     list.sort((p, q) => p.key - q.key);
     for (const d of list) d.draw();
 
-    drawText(ctx, `${this.score}`, W / 2, 36, '#3b3b3b', { scale: 2, center: true });
+    drawText(ctx, `${this.score}`, HX(), 36, '#3b3b3b', { scale: 2, center: true });
     for (let i = 0; i < OUTS; i++) {
-      const X = W / 2 - 11 + i * 8;
+      const X = HX() - 11 + i * 8;
       ctx.fillStyle = '#3b3b3b'; ctx.fillRect(X, 52, 6, 6);
       ctx.fillStyle = i < this.outs ? '#e0443f' : '#ffffff'; ctx.fillRect(X + 1, 53, 4, 4);
     }
@@ -292,8 +292,8 @@ class GilliDanda implements Game {
       drawText(ctx, this.msg.text, this.msg.x, this.msg.y - Math.min(1, this.msg.t * 3) * 8, this.msg.color, { outline: '#22301a', center: true, scale: this.msg.big ? 2 : 1 });
     }
     if (this.phase === 'over') {
-      drawText(ctx, this.newBest ? 'NEW BEST!' : `BEST ${this.best}`, W / 2, 8, '#8a8a8a', { center: true });
-      if (this.t > 0.8 && Math.floor(now * 2.5) % 2) drawText(ctx, 'CLICK TO PLAY AGAIN', W / 2, 18, '#8a8a8a', { center: true });
+      drawText(ctx, this.newBest ? 'NEW BEST!' : `BEST ${this.best}`, HX(), 8, '#8a8a8a', { center: true });
+      if (this.t > 0.8 && Math.floor(now * 2.5) % 2) drawText(ctx, 'CLICK TO PLAY AGAIN', HX(), 18, '#8a8a8a', { center: true });
     }
   }
 
@@ -308,5 +308,5 @@ class GilliDanda implements Game {
 
 export const gilliGame: GameEntry = {
   id: 'gilli', label: 'Gilli Danda',
-  modes: [{ id: 'play', label: 'Play', create: () => (setView('iso'), new GilliDanda()) }],
+  modes: [{ id: 'play', label: 'Play', create: () => (setView('iso'), new GilliDanda()), focus: [110, 350] }],
 };

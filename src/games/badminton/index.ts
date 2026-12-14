@@ -1,5 +1,5 @@
 import type { Game, GameEntry } from '../../engine/types';
-import { W, H, sx, sy, depth, setView, unproject, hash, vnoise, rand, clamp, lerp } from '../../engine/iso';
+import { W, H, HX, sx, sy, depth, setView, unproject, hash, vnoise, rand, clamp, lerp } from '../../engine/iso';
 import { SX, SY, wallY, box, wline } from '../../engine/isodraw';
 import { drawPuppet, drawShadow, pose, type Look, type Pose } from '../../engine/puppet';
 import { drawText } from '../../engine/font';
@@ -316,16 +316,16 @@ class Badminton implements Game {
     this.net(ctx);
     for (const d of list) if (d.front) d.draw();
 
-    drawText(ctx, `${this.score[0]}`, W / 2 - 14, 40, '#c8362f', { scale: 2, center: true });
-    drawText(ctx, '-', W / 2, 43, '#8a8a8a', { center: true });
-    drawText(ctx, `${this.score[1]}`, W / 2 + 14, 40, '#3f6fd0', { scale: 2, center: true });
+    drawText(ctx, `${this.score[0]}`, HX() - 14, 40, '#c8362f', { scale: 2, center: true });
+    drawText(ctx, '-', HX(), 43, '#8a8a8a', { center: true });
+    drawText(ctx, `${this.score[1]}`, HX() + 14, 40, '#3f6fd0', { scale: 2, center: true });
     if (this.msg && !(this.msg.t > 0.9 && Math.floor(this.msg.t * 20) % 2)) {
       drawText(ctx, this.msg.text, this.msg.x, this.msg.y - Math.min(1, this.msg.t * 3) * 8, this.msg.color, { outline: '#22301a', center: true, scale: this.msg.text === 'SMASH!' ? 2 : 1 });
     }
     if (this.phase === 'over') {
-      drawText(ctx, this.score[0] > this.score[1] ? 'YOU WIN!' : 'CPU WINS', W / 2, 6, '#3b3b3b', { scale: 2, center: true });
-      drawText(ctx, `LONGEST RALLY ${this.best}`, W / 2, 21, '#8a8a8a', { center: true });
-      if (this.t > 0.8 && Math.floor(now * 2.5) % 2) drawText(ctx, 'CLICK TO PLAY AGAIN', W / 2, 31, '#8a8a8a', { center: true });
+      drawText(ctx, this.score[0] > this.score[1] ? 'YOU WIN!' : 'CPU WINS', HX(), 6, '#3b3b3b', { scale: 2, center: true });
+      drawText(ctx, `LONGEST RALLY ${this.best}`, HX(), 21, '#8a8a8a', { center: true });
+      if (this.t > 0.8 && Math.floor(now * 2.5) % 2) drawText(ctx, 'CLICK TO PLAY AGAIN', HX(), 31, '#8a8a8a', { center: true });
     }
   }
 
@@ -339,5 +339,5 @@ class Badminton implements Game {
 
 export const badmintonGame: GameEntry = {
   id: 'badminton', label: 'Badminton',
-  modes: [{ id: 'play', label: 'Play', create: () => (setView('iso'), new Badminton()) }],
+  modes: [{ id: 'play', label: 'Play', create: () => (setView('iso'), new Badminton()), focus: [134, 346] }],
 };
