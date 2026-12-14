@@ -182,6 +182,27 @@ addEventListener('keydown', (e) => {
 
 select(localStorage.getItem('pg.game'), null);
 
+/**
+ * Turn a game's one-line status ("penalty 1 of 5  ·  goals 0  ·  click to shoot…")
+ * into a small scoreboard: a chip per figure, and the prompt set apart from them.
+ */
+function showStatus(s: string) {
+  const el = (tag: string, text: string, cls?: string) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
+  const parts = s.split('·').map((p) => p.trim()).filter(Boolean);
+  statusEl.replaceChildren(...parts.map((raw) => {
+    if (/\b(click|tap)\b/.test(raw)) return el('span', TOUCH ? raw.replace(/\bclick\b/g, 'tap') : raw, 'hint');
+    const p = raw.replace(/(\d[\d.]*) of (\d+)/, '$1/$2');
+    const chip = el('span', '', 'stat');
+    // "goals 0" and "you AD" are a name then a figure; "26 dandas" is the other way round
+    const m = /^(\D+?)\s+(\d.*)$/.exec(p) ?? /^([a-z]+)\s+(\S+)$/.exec(p), n = m ? null : /^(\d\S*)\s+(.+)$/.exec(p);
+    if (m) chip.append(el('i', m[1]), el('b', m[2]));
+    else if (n) chip.append(el('b', n[1]), el('i', n[2]));
+    else chip.append(el('b', p));
+    return chip;
+  }));
+  statusEl.classList.toggle('over', s.includes('play again'));
+}
+
 let last = performance.now();
 let shown = '';
 function frame(t: number) {
@@ -196,11 +217,7 @@ function frame(t: number) {
   screen.clearRect(0, 0, canvas.width, canvas.height);
   screen.drawImage(buffer, view.x, 0, view.w, view.h, 0, 0, canvas.width, canvas.height);
   const s = paused ? 'paused  ·  click anywhere to resume' : game.status();
-  if (s !== shown) {
-    shown = s;
-    statusEl.textContent = TOUCH ? s.replace(/\bclick\b/g, 'tap') : s;
-    statusEl.classList.toggle('over', s.includes('play again'));
-  }
+  if (s !== shown) { shown = s; showStatus(s); }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
