@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+    <title>Pixel Games</title>
+    <style>
+      html, body { height: 100%; margin: 0; }
+      body {
+        background: #fff;
+        color: #8a8a8a;
+        font: 10px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        overflow: hidden;
+        user-select: none;
+        -webkit-user-select: none;
+        touch-action: none;
+        cursor: default;
+      }
+      /* the stage sits below the menu bar so nothing drawn at the top of a game runs into it */
+      #app { position: fixed; inset: 42px 0 0 0; display: grid; place-items: center; }
+      #stage { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+      #menu {
+        position: fixed; top: 10px; left: 0; right: 0; z-index: 2;
+        display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap;
+      }
+      #menu button { font: inherit; font-size: 11px; color: #8a8a8a; border: 0; background: none; cursor: pointer; }
+      #menu button:hover { color: #2b2b2b; }
+      #menu button:focus-visible { outline: 2px solid #9db4d6; outline-offset: 1px; }
+      /* segmented control: a soft track with the active choice as a raised chip */
+      .seg { display: inline-flex; gap: 2px; padding: 2px; background: #f1f1ee; border-radius: 9px; }
+      .seg[hidden] { display: none; }
+      #menu .seg button { padding: 5px 11px; border-radius: 7px; transition: background 0.12s, color 0.12s; }
+      #menu .seg button[aria-selected="true"] {
+        background: #fff; color: #2b2b2b; cursor: default;
+        box-shadow: 0 0 0 1px #e3e3df, 0 1px 2px rgba(0, 0, 0, 0.07);
+      }
+      /* game picker: a pill that opens a list, so it stays the same size however many games there are */
+      .pick { position: relative; }
+      .pick[hidden] { display: none; }
+      #menu #game-btn {
+        display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 9px 0 12px;
+        background: #f1f1ee; border-radius: 9px; color: #2b2b2b;
+      }
+      #menu #game-btn::after {
+        content: ''; width: 5px; height: 5px; margin-top: -3px;
+        border-right: 1.5px solid #8a8a8a; border-bottom: 1.5px solid #8a8a8a;
+        transform: rotate(45deg); transition: transform 0.12s;
+      }
+      #menu #game-btn[aria-expanded="true"] { background: #e9e9e5; }
+      #menu #game-btn[aria-expanded="true"]::after { transform: rotate(225deg); margin-top: 3px; }
+      #game-list {
+        position: absolute; top: 31px; left: 0; min-width: 100%; max-height: min(260px, 70vh); overflow-y: auto;
+        display: flex; flex-direction: column; gap: 1px; padding: 4px; box-sizing: border-box;
+        background: #fff; border-radius: 10px;
+        box-shadow: 0 0 0 1px #e3e3df, 0 6px 20px rgba(0, 0, 0, 0.12);
+      }
+      #game-list[hidden] { display: none; }
+      #menu #game-list button {
+        display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border-radius: 7px;
+        white-space: nowrap; text-align: left; color: #5c5c5c;
+      }
+      #menu #game-list button::before { content: ''; width: 5px; height: 5px; border-radius: 50%; flex: none; }
+      #menu #game-list button[aria-selected="true"] { color: #2b2b2b; }
+      #menu #game-list button[aria-selected="true"]::before { background: #2b2b2b; }
+      #menu #game-list button.hot { background: #f1f1ee; color: #2b2b2b; }
+      #menu #game-list button:focus-visible { outline: none; }
+      #menu #pause-btn {
+        width: 26px; height: 26px; border-radius: 50%; background: #f1f1ee;
+        font-size: 9px; line-height: 1; display: grid; place-items: center; padding: 0;
+      }
+      #menu #pause-btn[aria-pressed="true"] { background: #2b2b2b; color: #fff; }
+      #status { position: fixed; bottom: 10px; left: 0; right: 0; text-align: center; white-space: pre; }
+    </style>
+  </head>
+  <body>
+    <div id="menu">
+      <div class="pick" id="games">
+        <button id="game-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Game"></button>
+        <div id="game-list" role="listbox" aria-label="Game" hidden></div>
+      </div>
+      <div class="seg" id="modes" role="tablist" aria-label="Mode"></div>
+      <button id="pause-btn" aria-pressed="false" aria-label="Pause"></button>
+    </div>
+    <div id="app"><canvas id="stage"></canvas></div>
+    <div id="status"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
