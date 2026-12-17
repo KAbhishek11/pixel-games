@@ -253,6 +253,20 @@ export const sfx = {
   shuttle(v = 1) { tone(1500, 600, 0.045, { type: 'triangle', g: 0.13 * v }); noise(0.02, { f: 3200, q: 1.5, g: 0.07 * v }); },
   whistle() { tone(2350, 2350, 0.3, { g: 0.022 }); tone(2520, 2480, 0.3, { g: 0.018 }); },
   whoosh() { noise(0.12, { f: 500, q: 0.8, g: 0.05 }); },
+  /** Ball through a net: a soft rustle. */
+  swish() { noise(0.18, { f: 2600, q: 0.7, g: 0.06, swell: true }); },
+  /** Ball off a metal rim. */
+  rim() { tone(820, 760, 0.16, { type: 'triangle', g: 0.07 }); tone(1310, 1250, 0.1, { type: 'sine', g: 0.04 }); noise(0.03, { f: 2000, g: 0.05 }); },
+  /** Dart into a bristle board. */
+  dart() { noise(0.03, { f: 1400, q: 2, g: 0.16 }); tone(220, 160, 0.04, { type: 'sine', g: 0.12 }); },
+  /** Stick on a puck, or a puck off the boards. */
+  clack() { noise(0.025, { f: 2400, q: 3, g: 0.2 }); tone(700, 500, 0.03, { type: 'triangle', g: 0.06 }); },
+  /** A body entering the water; big = a belly flop. */
+  splash(big = false) { noise(big ? 0.9 : 0.5, { f: big ? 700 : 1100, q: 0.6, g: big ? 0.2 : 0.11 }); noise(0.3, { f: 3000, q: 0.8, g: 0.04, delay: 0.05 }); },
+  /** A golf ball dropping into the cup. */
+  cup() { tone(520, 300, 0.08, { type: 'sine', g: 0.14 }); tone(420, 260, 0.07, { type: 'sine', g: 0.1, delay: 0.09 }); },
+  /** Putter face on a golf ball. */
+  tap() { tone(900, 700, 0.03, { type: 'triangle', g: 0.08 }); noise(0.015, { f: 2500, g: 0.05 }); },
   jingle(up = true) {
     const n = up ? [523, 659, 784, 1047] : [523, 440, 349, 262];
     n.forEach((f, i) => tone(f, f, 0.12, { g: 0.05, delay: i * 0.11 }));

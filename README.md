@@ -15,6 +15,13 @@ A collection of small pixel-art sports games you play with one click. Each game 
 | **Padel** | Doubles in a glass cage, scored like tennis. First to 2 games. |
 | **Squash** | Singles against the front wall. First to 7. |
 | **Gilli Danda** | Tap the gilli into the air, then hit it as far as you can before three outs. |
+| **Basketball** | Shoot from five spots round the arc: stop the aim needle, then the power needle. A swish is worth 3. |
+| **Mini Golf** | Six putts on a sloping green. Set the line, then the power; read the slope arrows. Par 2 a hole. |
+| **Darts** | Five rounds of three darts in a pub. Click to throw where the drifting crosshair is. |
+| **Beach Volleyball** | Two a side. Click as the ring closes to dig, then again at the top of your jump to spike. First to 7. |
+| **Kho-Kho** | Your chaser runs on and can't turn back; shout KHO! to the sitter ahead when a runner is in reach. One minute. |
+| **Ice Hockey Shootout** | Shooter: pick your spot and the skater goes in alone. Goalie: dive as the ring closes. |
+| **Diving** | Take off, tuck to spin, open out to go in head first. Three judges mark each of five dives. |
 
 ## Controls
 
