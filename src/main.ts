@@ -47,7 +47,9 @@ function fit() {
     - (getComputedStyle(statusEl).position === 'fixed' ? 6 : statusEl.offsetHeight);
   if (!(availW > 0 && availH > 0)) return;
   // a narrow screen shows only the part of the picture the game uses, so the scene is as large as it can be
-  const narrow = availW / W < 1.6 && availW / content.w < availH / content.h;
+  // zoom in on the play when that is actually bigger than showing the whole picture
+  const scaleOf = (r: { w: number; h: number }) => Math.min(availW / r.w, availH / r.h);
+  const narrow = availW / W < 1.6 && scaleOf(content) > scaleOf(FULL) * 1.05;
   view = narrow ? content : FULL;
   setHX(view.x + view.w / 2);
   const exact = Math.min(availW * dpr / view.w, availH * dpr / view.h);
@@ -69,11 +71,15 @@ function measure() {
   game.draw(ctx);
   const d = ctx.getImageData(0, 0, W, H).data;
   let lo = W, hi = -1, bottom = -1;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3] > 0) { if (x < lo) lo = x; if (x > hi) hi = x; bottom = y; }
-  if (hi < 0) { content = FULL; return; }
+  const [x0, x1] = mode.focus ?? [0, W];                     // a game's focus area: the columns where the play happens
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3] > 0) {
+    if (x < lo) lo = x; if (x > hi) hi = x;
+    if (x >= x0 && x < x1) bottom = y;                         // only what is drawn in those columns sets the height
+  }
+  if (hi < 0 || bottom < 0) { content = FULL; return; }
   const half = Math.min(W / 2, Math.max(W / 2 - lo, hi + 1 - W / 2) + 10);
-  content = { x: Math.round(W / 2 - half), w: Math.round(half * 2), h: Math.min(H, bottom + 14) };
-  if (mode.focus) { content.x = mode.focus[0]; content.w = mode.focus[1] - mode.focus[0]; }   // zoom in on the play
+  content = mode.focus ? { x: x0, w: x1 - x0, h: Math.min(H, bottom + 10) }
+    : { x: Math.round(W / 2 - half), w: Math.round(half * 2), h: Math.min(H, bottom + 14) };
 }
 addEventListener('resize', fit);
 addEventListener('orientationchange', fit);
