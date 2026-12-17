@@ -9,9 +9,16 @@ import { badmintonGame } from './games/badminton';
 import { hockeyGame } from './games/hockey';
 import { padelGame, squashGame } from './games/courts';
 import { gilliGame } from './games/gilli';
+import { basketballGame } from './games/basketball';
+import { golfGame } from './games/golf';
+import { dartsGame } from './games/darts';
+import { volleyballGame } from './games/volleyball';
+import { khoKhoGame } from './games/khokho';
+import { iceHockeyGame } from './games/icehockey';
+import { divingGame } from './games/diving';
 
 /** Add future games here; the switcher at the top lists whatever is registered. */
-const GAMES: GameEntry[] = [...cricketGames, bowlingGame, soccerGame, hockeyGame, badmintonGame, padelGame, squashGame, gilliGame];
+const GAMES: GameEntry[] = [...cricketGames, bowlingGame, soccerGame, hockeyGame, badmintonGame, padelGame, squashGame, gilliGame, basketballGame, golfGame, dartsGame, volleyballGame, khoKhoGame, iceHockeyGame, divingGame];
 
 const canvas = document.getElementById('stage') as HTMLCanvasElement;
 const screen = canvas.getContext('2d')!;
