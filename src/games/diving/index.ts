@@ -8,17 +8,19 @@ import { paintIsland, slab, say, tickMsg, drawMsg, type Msg } from '../../engine
 import { person } from '../cricket/venue';
 
 /**
- * Platform diving. Click to take off, click to tuck (you spin fast), click to
- * open out (you slow right down) so you go in head first, straight down. The
- * more turns you fit in, the more the dive is worth; three judges mark the
- * entry. Five dives.
+ * Platform diving. Two clicks: take off (you tuck and spin), then open out
+ * (you nearly stop spinning). The dial beside you shows which way you would
+ * go in if you opened now; open while it is green to go in head first. Wait
+ * for a later green and you fit in more turns, worth more. Three judges mark
+ * each entry. Five dives.
  * World x runs from the tower out over the pool, y across, z up.
  */
 type Ctx = CanvasRenderingContext2D;
 const TOWER_X = -44, PLAT_Z = 64, LIP = -34;            // the platform's front edge
 const POOL = { x0: -40, x1: 44, y0: -30, y1: 30 };
 const GRAV = 120;
-const TUCK_SPIN = 2.5, OPEN_SPIN = 0.35;                // turns a second
+const TUCK_SPIN = 1.8, OPEN_SPIN = 0.35;                // turns a second
+const GOOD = 0.1, OK = 0.2;                             // entry error, in turns, for a green and a yellow dial
 const DIVES = 5;
 
 const TILE = ['#e9eef0', '#dfe6e9'];
@@ -69,7 +71,7 @@ class Diving implements Game {
   private x = LIP - 4; private z = PLAT_Z; private vx = 0; private vz = 0;
   private rot = 0;                    // turns so far (0 = upright)
   private spin = 0;                   // turns a second right now
-  private stage: 0 | 1 | 2 = 0;       // 0 straight off, 1 tucked, 2 opened out
+  private stage: 1 | 2 = 1;           // 1 tucked and spinning, 2 opened out
   private dive = 0; private total = 0; private marks: number[] = [];
   private lastDD = 0; private lastAward = 0;
   private judges: Judge[] = [];
@@ -80,20 +82,23 @@ class Diving implements Game {
   private newBest = false;
   private msg: Msg | null = null;
   private auto = new URLSearchParams(location.search).has('auto');
-  private autoTuck = 0; private autoOpen = 0;
+  private autoMin = 1;
 
   constructor() {
     this.judges = [-12, 0, 12].map((x, i) => ({ x, y: -46, look: person(i * 4 + 1), card: -1 }));
     for (let i = 0; i < 8; i++) this.crowd.push({ x: -54 + i * 13 + rand(-2, 2), y: 42 + rand(0, 4), look: person(i * 3 + 7, { cap: i % 3 === 0 }), hop: 9 });
     this.pickAuto();
   }
-  private pickAuto() {
-    const turns = [1.5, 2.5, 2.5, 3.5][Math.floor(Math.random() * 4)];
-    // about when to tuck and when to open for that many turns, give or take
-    this.autoTuck = rand(0.12, 0.3);
-    const fall = (46 + Math.sqrt(46 * 46 + 2 * GRAV * PLAT_Z)) / GRAV;
-    this.autoOpen = (turns - 0.5 * this.autoTuck + TUCK_SPIN * this.autoTuck - OPEN_SPIN * fall) / (TUCK_SPIN - OPEN_SPIN) + rand(-0.05, 0.05);
+  /** The computer waits for a green after this many turns. */
+  private pickAuto() { this.autoMin = [0.4, 1, 1.4, 1.4][Math.floor(Math.random() * 4)]; }
+
+  /** Turns at the water if he opened out right now. */
+  private predicted() {
+    const tau = (this.vz + Math.sqrt(this.vz * this.vz + 2 * GRAV * Math.max(0, this.z))) / GRAV;
+    return this.rot + OPEN_SPIN * tau;
   }
+  /** 0 = straight down, head first; 0.5 = feet first. */
+  private static entryErr(rot: number) { const off = ((rot - 0.5) % 1 + 1) % 1; return Math.min(off, 1 - off); }
 
   onClick() {
     if (this.phase === 'over') {
@@ -101,18 +106,17 @@ class Diving implements Game {
       return;
     }
     if (this.phase === 'stand' && this.t > 0.4) {
-      this.phase = 'air'; this.t = 0; this.stage = 0;
-      this.vx = 9; this.vz = 46; this.spin = 0.5; sfx.whoosh();
+      this.phase = 'air'; this.t = 0; this.stage = 1;
+      this.vx = 9; this.vz = 46; this.spin = TUCK_SPIN; sfx.whoosh();
       return;
     }
     if (this.phase !== 'air') return;
-    if (this.stage === 0) { this.stage = 1; this.spin = TUCK_SPIN; sfx.blip(); }
-    else if (this.stage === 1) { this.stage = 2; this.spin = OPEN_SPIN; sfx.whoosh(); }
+    if (this.stage === 1) { this.stage = 2; this.spin = OPEN_SPIN; sfx.whoosh(); }
   }
 
   private reset() {
     this.phase = 'stand'; this.t = 0;
-    this.x = LIP - 4; this.z = PLAT_Z; this.vx = this.vz = 0; this.rot = 0; this.spin = 0; this.stage = 0;
+    this.x = LIP - 4; this.z = PLAT_Z; this.vx = this.vz = 0; this.rot = 0; this.spin = 0; this.stage = 1;
     for (const j of this.judges) j.card = -1;
     this.pickAuto();
   }
@@ -121,7 +125,7 @@ class Diving implements Game {
   private enter() {
     this.phase = 'enter'; this.t = 0;
     // head first and straight down is half a turn past a whole number
-    const off = ((this.rot - 0.5) % 1 + 1) % 1, err = Math.min(off, 1 - off);   // 0 perfect .. 0.5 flat on the back
+    const err = Diving.entryErr(this.rot);   // 0 perfect .. 0.5 feet first
     const turns = Math.floor(this.rot + 0.25 - 0.5) + 0.5;
     const opened = this.stage === 2;
     let q = 10 - err * 30 - (opened ? 0 : 2.5);
@@ -159,8 +163,7 @@ class Diving implements Game {
         break;
       case 'air':
         this.vz -= GRAV * dt; this.x += this.vx * dt; this.z += this.vz * dt; this.rot += this.spin * dt;
-        if (this.auto && this.stage === 0 && this.t > this.autoTuck) this.onClick();
-        if (this.auto && this.stage === 1 && this.t > this.autoOpen) this.onClick();
+        if (this.auto && this.stage === 1 && this.rot > this.autoMin && Diving.entryErr(this.predicted()) < 0.05) this.onClick();
         if (this.z <= 0) { this.z = 0; this.enter(); }
         break;
       case 'enter':
@@ -200,6 +203,26 @@ class Diving implements Game {
     drawPuppet(ctx, 0, 8, 1, DIVER, p);
     ctx.restore();
   }
+  /** Beside the diver: which way he would enter if he opened now. Green means head first. */
+  private dial(ctx: Ctx) {
+    if (this.phase !== 'air' || this.stage !== 1) return;
+    const X = SX(this.x, 0) + 22, Y = SY(this.x, 0, this.z) - 10, r = 9;
+    const pred = this.predicted(), err = Diving.entryErr(pred);
+    const col = err < GOOD ? '#5ad16a' : err < OK ? '#ffe66b' : '#ffffff';
+    ctx.fillStyle = 'rgba(20,40,50,0.65)'; ctx.fillRect(X - r - 2, Y - r - 2, 2 * r + 5, 2 * r + 5);
+    // the target: a green wedge at the bottom, head down
+    for (let i = 0; i < 48; i++) {
+      const a = (i / 48) * Math.PI * 2, near = Math.min(Math.abs(a - Math.PI), 2 * Math.PI - Math.abs(a - Math.PI)) / (Math.PI * 2);
+      ctx.fillStyle = near < GOOD ? '#3fa84f' : near < OK ? '#c9a62a' : '#6a7a84';
+      ctx.fillRect(Math.round(X + Math.sin(a) * r), Math.round(Y - Math.cos(a) * r), 1, 1);
+    }
+    // the needle: where his head would point at the water
+    const a = pred * Math.PI * 2;
+    for (let k = 0; k <= r - 2; k++) { ctx.fillStyle = col; ctx.fillRect(Math.round(X + Math.sin(a) * k), Math.round(Y - Math.cos(a) * k), 1, 1); }
+    ctx.fillStyle = col; ctx.fillRect(Math.round(X + Math.sin(a) * (r - 2)) - 1, Math.round(Y - Math.cos(a) * (r - 2)) - 1, 3, 3);
+    if (err < GOOD) drawText(ctx, 'OPEN!', X, Y + r + 4, '#5ad16a', { center: true, outline: '#14323c' });
+  }
+
   private water(ctx: Ctx) {
     if (this.ripple >= 0) {
       const r = 2 + this.ripple * 14, a = 1 - this.ripple / 1.6;
@@ -233,6 +256,7 @@ class Diving implements Game {
     for (const p of this.splash) list.push({ key: depth(p.x, p.y) + 49, draw: () => { ctx.fillStyle = '#f4fbff'; ctx.fillRect(SX(p.x, p.y), SY(p.x, p.y, p.z), 1, 1); } });
     list.sort((p, q) => p.key - q.key);
     for (const d of list) d.draw();
+    this.dial(ctx);
 
     // scorecards held up by the judges
     if (this.phase === 'mark' || (this.phase === 'enter' && this.t > 0.4)) {
@@ -260,8 +284,8 @@ class Diving implements Game {
   status(): string {
     const sc = `${this.total.toFixed(1)} pts  ·  dive ${Math.min(this.dive + 1, DIVES)}/${DIVES}`;
     if (this.phase === 'over') return `${this.total.toFixed(1)} pts  ·  best ${this.best.toFixed(1)}  ·  click to play again`;
-    if (this.phase === 'stand') return `${sc}  ·  click to take off`;
-    if (this.phase === 'air') return this.stage === 0 ? `${sc}  ·  click to tuck and spin` : this.stage === 1 ? `${sc}  ·  click to open out, head down` : sc;
+    if (this.phase === 'stand') return `${sc}  ·  click to dive`;
+    if (this.phase === 'air') return this.stage === 1 ? `${sc}  ·  click to open out while the dial is green` : sc;
     return `${sc}  ·  best ${this.best.toFixed(1)}`;
   }
 }

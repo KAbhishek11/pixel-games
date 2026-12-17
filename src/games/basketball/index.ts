@@ -92,7 +92,7 @@ class Basketball implements Game {
 
   private get spot() { return SPOTS[Math.min(SPOTS.length - 1, Math.floor(this.shot / PER_SPOT))]; }
   /** How fast the needles swing: a little quicker every spot. */
-  private get speed() { return 2.6 + Math.floor(this.shot / PER_SPOT) * 0.35; }
+  private get speed() { return 1.1 + Math.floor(this.shot / PER_SPOT) * 0.15; }   // half-sweeps a second
   private needle(t: number) { return Math.sin(t * this.speed * Math.PI); }
   private flash(text: string, color: string, x: number, y: number, z: number, scale = 2) { this.msg = say(text, color, sx(x, y), sy(x, y, z) - 14, scale); }
 

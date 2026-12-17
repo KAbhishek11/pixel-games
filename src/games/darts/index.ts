@@ -1,19 +1,18 @@
 import type { Game, GameEntry } from '../../engine/types';
 import { W, H, HX, setView, hash, vnoise, rand, clamp, lerp } from '../../engine/iso';
-import { drawPuppet, pose, type Look } from '../../engine/puppet';
 import { drawText, textWidth } from '../../engine/font';
 import { sfx } from '../../engine/audio';
 import { say, tickMsg, drawMsg, type Msg } from '../../engine/island';
-import { person } from '../cricket/venue';
 
 /**
- * Darts in a pub, seen from behind the oche. The crosshair drifts over the
+ * Darts in a pub, seen through the thrower's own eyes: the board is at eye
+ * height on the wall in front, your hand and dart are in the corner. The crosshair drifts over the
  * board; click to throw where it is. Five rounds of three darts. Treble 20 is
  * the big score, the bull is 50.
  * Drawn mostly in screen space: the board faces you square on.
  */
 type Ctx = CanvasRenderingContext2D;
-const CX = 240, CY = 104, R = 34;                         // the board's centre and scoring radius, in pixels
+const CX = 240, CY = 92, R = 34;                         // the board's centre and scoring radius, in pixels
 const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
 const ROUNDS = 5, DARTS = 3;
 const T_IN = 18.5, T_OUT = 21, D_IN = 31, BULL = 1.6, OUTER = 3.6;
@@ -68,19 +67,20 @@ function room(): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const g = c.getContext('2d')!;
-  const FLOOR = 196;
+  // the board is at eye height, so the horizon runs through its middle; at that distance the
+  // wall meets the floor near the bottom of the view and only a strip of floor shows
+  const RAIL = 286, BASE = 340;
   for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
     const h = hash(px, py, 7), n = vnoise(px * 0.05, py * 0.05, 1);
     let col: string;
-    if (py < FLOOR - 34) {                                 // dark green wallpaper with a faint stripe
+    if (py < RAIL) {                                       // dark green wallpaper with a faint stripe
       col = px % 14 === 0 ? '#2c4a3a' : n > 0.6 ? '#35584a' : '#31533f';
       if (h < 0.03) col = '#2a4536';
-    } else if (py < FLOOR) {                               // wood panelling below the dado rail
-      col = py === FLOOR - 34 ? '#c9a46a' : py === FLOOR - 33 ? '#5a3a22' : px % 24 === 0 ? '#4a2f1c' : n > 0.55 ? '#7a5030' : '#6c4628';
-    } else {                                               // floorboards, running away from you
-      const k = (py - FLOOR) / (H - FLOOR), w = lerp(10, 34, k);
-      const board = Math.floor((px - W / 2) / w + 0.5);
-      const seam = Math.abs(((px - W / 2) / w + 0.5) - board - 0.5) > 0.47;
+    } else if (py < BASE) {                                // wood panelling below the dado rail
+      col = py === RAIL ? '#c9a46a' : py === RAIL + 1 ? '#5a3a22' : py >= BASE - 3 ? '#3e2716' : px % 24 === 0 ? '#4a2f1c' : n > 0.55 ? '#7a5030' : '#6c4628';
+    } else {                                               // floorboards running toward the wall, meeting at the horizon
+      const u = ((px - W / 2) / (py - CY)) * 6, board = Math.floor(u + 0.5);
+      const seam = Math.abs(u + 0.5 - board - 0.5) > 0.45;
       col = seam ? '#3e2716' : (board & 1) ? (n > 0.5 ? '#8a5a34' : '#80532f') : (n > 0.5 ? '#94643a' : '#8a5b33');
       if (h < 0.04) col = '#6e4526';
     }
@@ -91,14 +91,12 @@ function room(): HTMLCanvasElement {
   g.fillStyle = '#5e3c22'; g.fillRect(CX - 44, CY - 44, 89, 89);
   g.fillStyle = '#6c4628'; g.fillRect(CX - 76, CY - 46, 28, 93); g.fillRect(CX + 49, CY - 46, 28, 93);
   g.fillStyle = '#4a2f1c'; g.fillRect(CX - 74, CY - 44, 24, 89); g.fillRect(CX + 51, CY - 44, 24, 89);
-  // chalk scores live on the left door, the oche on the floor
+  // chalk scores live on the left door
   g.fillStyle = '#1e2422'; g.fillRect(CX - 72, CY - 40, 20, 81);
-  g.fillStyle = '#c9c9c0'; g.fillRect(CX - 140, 300, 280, 2);
-  g.fillStyle = '#9a9a92'; g.fillRect(CX - 140, 302, 280, 1);
   // a lamp over the board
-  g.fillStyle = '#1c1c1c'; g.fillRect(CX, 0, 1, 40);
-  g.fillStyle = '#2f5d3a'; g.fillRect(CX - 10, 40, 21, 5); g.fillRect(CX - 7, 38, 15, 2);
-  g.fillStyle = '#ffe9a8'; g.fillRect(CX - 8, 45, 17, 1);
+  g.fillStyle = '#1c1c1c'; g.fillRect(CX, 0, 1, 26);
+  g.fillStyle = '#2f5d3a'; g.fillRect(CX - 10, 26, 21, 5); g.fillRect(CX - 7, 24, 15, 2);
+  g.fillStyle = '#ffe9a8'; g.fillRect(CX - 8, 31, 17, 1);
   // a window on the right, a framed picture on the left
   g.fillStyle = '#5a3a22'; g.fillRect(372, 76, 56, 64);
   g.fillStyle = '#9fc3d8'; g.fillRect(376, 80, 22, 26); g.fillRect(402, 80, 22, 26); g.fillRect(376, 110, 22, 26); g.fillRect(402, 110, 22, 26);
@@ -107,22 +105,21 @@ function room(): HTMLCanvasElement {
   g.fillStyle = '#7a9a5a'; g.fillRect(63, 89, 32, 24);
   g.fillStyle = '#9ab87a'; g.fillRect(63, 89, 32, 10);
   g.fillStyle = '#5a7a3a'; g.fillRect(70, 98, 6, 15); g.fillRect(82, 102, 8, 11);
-  // the bar along the right with a pint on it
-  g.fillStyle = '#5a3a22'; g.fillRect(392, 174, 88, 70);
-  g.fillStyle = '#7a5030'; g.fillRect(388, 170, 92, 5);
-  g.fillStyle = '#3e2716'; g.fillRect(392, 175, 88, 2);
-  g.fillStyle = '#d99a2a'; g.fillRect(404, 162, 5, 8); g.fillStyle = '#f4f1e8'; g.fillRect(404, 161, 5, 2);
-  g.fillStyle = '#d99a2a'; g.fillRect(448, 163, 5, 7); g.fillStyle = '#f4f1e8'; g.fillRect(448, 162, 5, 2);
+  // a shelf of glasses on the right
+  g.fillStyle = '#5a3a22'; g.fillRect(372, 176, 70, 4);
+  g.fillStyle = '#3e2716'; g.fillRect(372, 180, 70, 1);
+  for (const [x, hgt] of [[378, 10], [390, 12], [402, 10], [416, 14], [430, 10]] as [number, number][]) {
+    g.fillStyle = 'rgba(200,225,235,0.55)'; g.fillRect(x, 176 - hgt, 6, hgt);
+    g.fillStyle = 'rgba(255,255,255,0.7)'; g.fillRect(x, 176 - hgt, 1, hgt);
+  }
   return (roomCache = c);
 }
 
 interface Dart { x: number; y: number; flying: number; fx: number; fy: number }
 type Phase = 'aim' | 'fly' | 'collect' | 'over';
-const ME: Look = { shirt: '#3a7bd5', shade: '#2c5ea6', pants: '#2b2b33', skin: '#e0ac7e', hat: '#3a2a20', hair: '#3a2a20' };
 
 class Darts implements Game {
   private bg = room(); private bd = board();
-  private me = Object.assign(document.createElement('canvas'), { width: 16, height: 22 });
   private phase: Phase = 'aim';
   private t = 0; private now = 0;
   private round = 0; private dart = 0; private score = 0; private roundPts = 0;
@@ -132,13 +129,9 @@ class Darts implements Game {
   private best = Number(localStorage.getItem('pg.darts.best') ?? 0);
   private newBest = false;
   private msg: Msg | null = null;
-  private fans: { look: Look; x: number; y: number; hop: number }[] = [];
   private auto = new URLSearchParams(location.search).has('auto');
   private autoGoal: [number, number] = [0, -19.7];
 
-  constructor() {
-    this.fans = [{ look: person(3), x: 414, y: 262, hop: 9 }, { look: person(8, { cap: true }), x: 448, y: 268, hop: 9 }];
-  }
 
   /** The crosshair: a slow figure-of-eight that grows quicker every round. */
   private cross(): [number, number] {
@@ -155,14 +148,13 @@ class Darts implements Game {
     const [ax, ay] = this.cross();
     // a hand is never perfectly still
     const x = ax + rand(-0.8, 0.8), y = ay + rand(-0.8, 0.8);
-    this.stuck.push({ x, y, flying: 0, fx: 306 - CX, fy: 300 - CY });
+    this.stuck.push({ x, y, flying: 0, fx: 316 - CX, fy: 244 - CY });
     this.phase = 'fly'; this.t = 0; sfx.whoosh();
   }
 
   update(dt: number) {
     this.now += dt; this.t += dt; this.aimT += dt;
     this.msg = tickMsg(this.msg, dt, 1.1);
-    for (const f of this.fans) f.hop = Math.min(9, f.hop + dt);
     switch (this.phase) {
       case 'aim': {
         if (this.auto && this.t > 0.6) {
@@ -180,7 +172,7 @@ class Darts implements Game {
           if (s.pts) sfx.dart(); else sfx.thud();
           const col = s.mult >= 3 ? '#ffe66b' : s.pts ? '#ffffff' : '#b0b0b0';
           this.msg = say(s.call, col, CX + d.x, CY + d.y - 6, s.mult >= 3 ? 2 : 1);
-          if (s.mult >= 3) { sfx.cheer(s.pts >= 50); for (const f of this.fans) f.hop = 0; }
+          if (s.mult >= 3) { sfx.cheer(s.pts >= 50); }
           if (this.dart >= DARTS) {
             this.phase = 'collect'; this.t = 0; this.rounds.push(this.roundPts);
             if (this.roundPts >= 100) { this.msg = say(this.roundPts === 180 ? 'ONE HUNDRED AND EIGHTY!' : `TON ${this.roundPts}!`, '#ffe66b', CX, CY - 46, 2); sfx.cheer(true); }
@@ -213,7 +205,7 @@ class Darts implements Game {
     const k = d.flying, e = 1 - (1 - k) * (1 - k);
     const x = Math.round(CX + lerp(d.fx, d.x, e)), y = Math.round(CY + lerp(d.fy, d.y, e) - Math.sin(k * Math.PI) * 16);
     if (k < 1) {                                                   // in the air: a short dart that shrinks toward the board
-      const L = Math.round(lerp(7, 3, k));
+      const L = Math.round(lerp(10, 2, k));
       ctx.fillStyle = '#c9c9c0'; ctx.fillRect(x, y, 1, L);
       ctx.fillStyle = '#d9463a'; ctx.fillRect(x - 1, y + L, 3, 2);
       return;
@@ -222,6 +214,34 @@ class Darts implements Game {
     ctx.fillStyle = '#9a9a92'; ctx.fillRect(x, y - 1, 1, 2);
     ctx.fillStyle = '#d9463a'; ctx.fillRect(x - 1, y - 3, 3, 2);
     ctx.fillStyle = '#f2c230'; ctx.fillRect(x, y - 3, 1, 1);
+  }
+
+  /** Your forearm and hand in the bottom corner, a dart pinched ready, pointing at the board. */
+  private hand(ctx: Ctx) {
+    const throwing = this.phase === 'fly' && this.t < 0.25;
+    const ready = this.phase === 'aim';
+    // pushed forward and up on the throw, dropped away between rounds
+    const k = throwing ? Math.sin((this.t / 0.25) * Math.PI) : 0;
+    const ox = Math.round(-k * 14 + (ready || throwing ? 0 : 30)), oy = Math.round(-k * 22 + (ready || throwing ? Math.sin(this.now * 1.3) * 1.5 : 60));
+    // drawn at double size about the hand: it is much nearer you than the board is
+    ctx.save();
+    ctx.translate(326 + ox, 250 + oy); ctx.scale(2, 2);
+    for (let i = 0; i <= 60; i++) {                         // forearm, sleeve rolled to the elbow
+      const s = i / 60, x = Math.round(lerp(26, 3, s)), y = Math.round(lerp(60, 7, s)), w = Math.round(lerp(10, 6, s));
+      ctx.fillStyle = s < 0.25 ? '#3a7bd5' : '#e0ac7e'; ctx.fillRect(x - w / 2, y, w, 1);
+      ctx.fillStyle = s < 0.25 ? '#2c5ea6' : '#c98f62'; ctx.fillRect(x + w / 2 - 1, y, 1, 1);
+    }
+    ctx.fillStyle = '#e0ac7e'; ctx.fillRect(-2, 1, 8, 7);    // back of the hand
+    ctx.fillStyle = '#c98f62'; ctx.fillRect(4, 1, 2, 7); ctx.fillRect(-2, 7, 8, 1);
+    ctx.fillStyle = '#e0ac7e'; ctx.fillRect(-4, -1, 3, 3);   // thumb and finger pinching the barrel
+    ctx.fillStyle = '#c98f62'; ctx.fillRect(-4, 2, 3, 1);
+    if (this.phase === 'aim') {                             // the dart: tip toward the board, flights toward you
+      ctx.fillStyle = '#9a9a92'; ctx.fillRect(-7, -5, 1, 1); ctx.fillRect(-6, -4, 1, 1);
+      ctx.fillStyle = '#c9c9c0'; ctx.fillRect(-5, -3, 2, 2);
+      ctx.fillStyle = '#d9463a'; ctx.fillRect(-2, -4, 3, 1); ctx.fillRect(-1, -5, 1, 4);
+      ctx.fillStyle = '#f2c230'; ctx.fillRect(-1, -4, 1, 1);
+    }
+    ctx.restore();
   }
 
   private chalk(ctx: Ctx) {
@@ -241,24 +261,8 @@ class Darts implements Game {
     this.chalk(ctx);
     for (const d of this.stuck) if (d.flying >= 1) this.drawDart(ctx, d);
 
-    // the crowd at the bar
-    ctx.imageSmoothingEnabled = false;
-    for (const f of this.fans) {
-      const lift = f.hop < 0.5 ? Math.round(Math.abs(Math.sin(f.hop * 13)) * 3) : 0, g = this.me.getContext('2d')!;
-      g.clearRect(0, 0, 16, 22);
-      drawPuppet(g, 8, 21, -1, f.look, f.hop < 0.6 ? pose({ armF: 2.9, armB: -2.9 }) : pose({ armF: 1.2, armB: -0.2 }));
-      ctx.drawImage(this.me, f.x - 16, f.y - 44 - lift * 2, 32, 44);
-    }
-    // the thrower, from behind; arm up while aiming, through on release
-    const throwing = this.phase === 'fly' && this.t < 0.2;
-    const arm = throwing ? 2.0 : this.phase === 'aim' ? 2.9 : 0.4;
-    // the thrower is right in front of you, so drawn three times the size of the people at the bar
-    const g = this.me.getContext('2d')!;
-    g.clearRect(0, 0, 16, 22);
-    drawPuppet(g, 8, 21, 1, ME, pose({ armF: arm, armB: -0.3, lean: throwing ? 1 : 0 }), 'away');
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(this.me, 296 - 24, H - 66, 48, 66);
     for (const d of this.stuck) if (d.flying < 1) this.drawDart(ctx, d);
+    this.hand(ctx);
 
     if (this.phase === 'aim') {
       const [ax, ay] = this.cross(), X = Math.round(CX + ax), Y = Math.round(CY + ay);
@@ -272,16 +276,16 @@ class Darts implements Game {
 
     // darts left this round
     for (let i = 0; i < DARTS; i++) {
-      const X = HX() - 8 + i * 7, used = i < this.dart;
-      ctx.fillStyle = used ? '#6a6a62' : '#d9463a'; ctx.fillRect(X, 330, 3, 2);
-      ctx.fillStyle = used ? '#6a6a62' : '#c9c9c0'; ctx.fillRect(X + 1, 332, 1, 6);
+      const X = HX() - 8 + i * 7, used = i < this.dart, Y0 = CY + 62;
+      ctx.fillStyle = used ? '#6a6a62' : '#d9463a'; ctx.fillRect(X, Y0, 3, 2);
+      ctx.fillStyle = used ? '#6a6a62' : '#c9c9c0'; ctx.fillRect(X + 1, Y0 + 2, 1, 6);
     }
     drawText(ctx, `${this.score}`, HX(), CY + 52, '#f4f1e8', { scale: 2, center: true, outline: '#1c1c1c' });
-    drawText(ctx, `ROUND ${Math.min(this.round + 1, ROUNDS)}/${ROUNDS}`, HX(), 316, '#e9e6de', { center: true, outline: '#3e2716' });
+    drawText(ctx, `ROUND ${Math.min(this.round + 1, ROUNDS)}/${ROUNDS}`, HX(), CY + 74, '#e9e6de', { center: true, outline: '#1c1c1c' });
     drawMsg(ctx, this.msg, '#1c1c1c');
     if (this.phase === 'over') {
-      drawText(ctx, this.newBest ? 'NEW BEST!' : `BEST ${this.best}`, HX(), CY + 70, '#ffe66b', { center: true, outline: '#1c1c1c' });
-      if (this.t > 0.8 && Math.floor(this.now * 2.5) % 2) drawText(ctx, 'CLICK TO PLAY AGAIN', HX(), CY + 80, '#f4f1e8', { center: true, outline: '#1c1c1c' });
+      drawText(ctx, this.newBest ? 'NEW BEST!' : `BEST ${this.best}`, HX(), CY + 88, '#ffe66b', { center: true, outline: '#1c1c1c' });
+      if (this.t > 0.8 && Math.floor(this.now * 2.5) % 2) drawText(ctx, 'CLICK TO PLAY AGAIN', HX(), CY + 98, '#f4f1e8', { center: true, outline: '#1c1c1c' });
     }
   }
 
@@ -295,5 +299,5 @@ class Darts implements Game {
 
 export const dartsGame: GameEntry = {
   id: 'darts', label: 'Darts',
-  modes: [{ id: 'play', label: 'Play', create: () => (setView('behind'), new Darts()), focus: [150, 330] }],
+  modes: [{ id: 'play', label: 'Play', create: () => (setView('behind'), new Darts()), focus: [140, 380] }],
 };
