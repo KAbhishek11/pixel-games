@@ -21,6 +21,8 @@ const HALF = 110, U0 = -14, U1 = 135;     // touchlines, grass behind the goal, 
 const STAND = 44;                         // depth of the stand beyond the far end
 const KICKS = 5;
 const LEAD = 0.12;                        // the keeper goes this long before the ball arrives
+const DELAY = 0.1, DIVE = 0.26;           // his reaction to a kick, and how long a full dive takes
+const NEAR = 7, FAR = 19;              // how far from the middle the shots he faces are placed
 const RUN = 0.3;
 
 const CAMS: Record<Mode, Cam> = {
@@ -162,7 +164,10 @@ class Penalty implements Game {
   private target = { y: 0, z: 0 };
   private flyT = 0.5;
   private outcome: Outcome = 'goal';
-  private dived = false; private diveY = 0; private diveT = 0; private clickErr = 0;
+  private dived = false; private diveY = 0; private diveT = 0;
+  private diveZ = 0; private diveDur = DIVE; private flat = false;
+  private timing: 'none' | 'good' | 'early' | 'late' = 'none';
+  private retake = false;                 // the last shot missed the goal, so it is taken again
   private cheer = 0;
   private msg: { text: string; color: string; t: number } | null = null;
   private best: number; private newBest = false;
@@ -189,28 +194,69 @@ class Penalty implements Game {
     this.phase = 'ready'; this.t = 0;
     this.ball = { u: SPOT, y: 0, z: 0, vu: 0, vy: 0, vz: 0 };
     this.striker.u = SPOT + 9; this.striker.y = -6; this.striker.pose = pose();
-    this.dived = false; this.diveY = 0; this.diveT = 0;
-    this.autoAt = rand(0.6, 1.6); this.autoErr = rand(-0.16, 0.08);
+    this.dived = false; this.diveY = 0; this.diveT = 0; this.diveZ = 0; this.flat = false; this.timing = 'none';
+    this.autoAt = rand(0.6, 1.6); this.autoErr = rand(-0.1, 0.08);
     sfx.whistle();
   }
 
   // ---- what the player aims with -------------------------------------------
   /** Striker: a target that wanders over (and a little outside) the goal mouth. */
   private aim() {
-    const k = 1 + this.idx * 0.13;
+    const k = 1 + this.idx * 0.08;
     return { y: 29 * Math.sin(this.now * 2.5 * k), z: clamp(8.5 + 11 * Math.sin(this.now * 1.7 * k + 1), 1, 21) };
+  }
+
+  /** Dive so that his hands meet the ball; for a shot straight at him he just stands up to it. */
+  private reachFor(y: number, z: number) {
+    const dir = Math.sign(y) || 1;
+    this.flat = Math.abs(y) > 5.5;
+    this.diveY = this.flat ? y - dir * 8 : y;
+    this.diveZ = Math.max(0, this.flat ? z - 4 + sy(0, this.diveY) - sy(0, y) : z - 13);
+  }
+  /** Striker scores: the keeper goes the wrong way, falls short, jumps past it or never moves, always clear of the ball. */
+  private beaten(y: number) {
+    const dir = Math.sign(y) || (Math.random() < 0.5 ? 1 : -1), ay = Math.abs(y);
+    const ways: [number, boolean][] = [[-GW * rand(0.62, 0.75), true]];
+    const short = ay - rand(15, 19);
+    if (short > 0) ways.push([short, true], [short, true]);
+    if (ay + 18 < GW) ways.push([ay + 10, true]);
+    if (ay > 9) ways.push([0, false]);
+    const [at, flat] = ways[Math.floor(Math.random() * ways.length)];
+    this.diveY = at * dir; this.flat = flat; this.diveZ = rand(0, 4);
+  }
+  /** Chance that a shot on target goes in: about 35% straight at the keeper, 75% right in a corner. */
+  private chance(y: number, z: number) {
+    const side = Math.min(1, Math.abs(y) / (GW - 1.5)), height = Math.min(1, Math.abs((2 * z) / (GH - 1) - 1));
+    return 0.35 + 0.4 * Math.min(1, 1.2 * (0.85 * side ** 1.2 + 0.15 * height));
+  }
+
+  /** The goalkeeper's click. Corners leave less room for error than shots close to him. */
+  private dive() {
+    const { y, z } = this.target, dir = Math.sign(y) || 1, ay = Math.abs(y);
+    const k = clamp((ay - NEAR) / (FAR - NEAR), 0, 1), err = this.t - (this.flyT - LEAD);
+    this.dived = true; this.diveT = 0; this.diveDur = DIVE;
+    this.timing = err < -0.08 + 0.045 * k ? 'early' : err > 0.075 - 0.04 * k ? 'late' : 'good';
+    if (this.timing === 'early') {                            // commits before he has read it, and stops short
+      this.flat = ay > 16;
+      this.diveY = dir * (this.flat ? ay - 15 : Math.max(-2, ay - 9)); this.diveZ = 3;
+    } else {
+      this.reachFor(clamp(y, -FAR, FAR), Math.min(z, GH - 3));
+      if (this.timing === 'good') this.diveDur = this.flyT - this.t;   // there exactly as the ball is
+    }
   }
 
   onClick() {
     if (this.phase === 'over') {
-      if (this.t > 0.8) { sfx.blip(); this.idx = 0; this.results = []; this.newBest = false; this.reset(); }
+      if (this.t > 0.8) { sfx.blip(); this.idx = 0; this.results = []; this.newBest = false; this.retake = false; this.reset(); }
       return;
     }
     if (this.mode === 'kick') {
       if (this.phase === 'ready' && this.t > 0.3) { this.target = this.aim(); this.phase = 'run'; this.t = 0; sfx.blip(); }
-    } else if (this.phase === 'fly' && !this.dived) {         // he goes the right way on his own; the click is when
-      this.dived = true; this.diveY = clamp(this.target.y, -19, 19); this.diveT = 0.1;
-      this.clickErr = this.t - (this.flyT - LEAD);
+    } else if (this.phase === 'fly' && !this.dived) this.dive();   // he goes the right way on his own; the click is when
+    else if (this.phase === 'result' && this.outcome === 'goal' && !this.dived && this.t < 0.3) {
+      this.reachFor(this.target.y, this.target.z);            // after the ball is in: a despairing dive
+      this.dived = true; this.diveT = 0; this.diveDur = DIVE; this.timing = 'late';
+      if (this.msg) this.msg.text = 'TOO LATE!';
     }
   }
 
@@ -220,34 +266,31 @@ class Penalty implements Game {
     if (this.mode === 'kick') {
       const { y, z } = this.target;
       this.flyT = 0.36;
-      // the keeper guesses: sometimes he reads it, sometimes he picks a side
-      const guess = Math.random() < 0.42 ? y + rand(-6, 6) : [-15, 0, 15][Math.floor(Math.random() * 3)];
-      this.dived = true; this.diveY = clamp(guess, -19, 19); this.diveT = -0.08;
-      this.outcome = Math.abs(y) > GW - 1.5 ? 'wide' : z > GH - 1 ? 'over'
-        : Math.abs(y - this.diveY) < 8 && z < 15 ? 'saved' : 'goal';
+      this.outcome = Math.abs(y) > GW - 1.5 ? 'wide' : z > GH - 1 ? 'over' : Math.random() < this.chance(y, z) ? 'goal' : 'saved';
+      if (this.outcome === 'goal') this.beaten(y); else this.reachFor(clamp(y, 3 - GW, GW - 3), Math.min(z, GH - 3));
+      this.dived = true; this.diveT = -DELAY; this.diveDur = this.flyT - DELAY;   // full stretch as the ball arrives
     } else {
       this.flyT = Math.max(0.5, 0.72 - this.idx * 0.04);
-      const miss = Math.random() < 0.08;
-      this.target = { y: miss ? (Math.random() < 0.5 ? -27 : 27) : rand(-19, 19), z: rand(1, 13) };
+      const side = Math.random() < 0.5 ? -1 : 1, miss = !this.retake && Math.random() < 0.08, over = miss && Math.random() < 0.5;
+      this.target = { y: side * (miss && !over ? 27 : rand(NEAR, FAR)), z: over ? GH + 6 : rand(1, 12) };
+      this.outcome = over ? 'over' : miss ? 'wide' : 'goal';
     }
   }
 
   private resolve() {
     const b = this.ball, { y } = this.target;
-    if (this.mode === 'save') {
-      const reach = this.dived && this.clickErr > -0.1;
-      this.outcome = Math.abs(y) > GW - 1.5 ? 'wide' : reach ? 'saved' : 'goal';
-    }
-    const o = this.outcome;
-    const mine = this.mode === 'kick' ? o === 'goal' : o !== 'goal';
-    this.results.push(mine);
+    if (this.outcome === 'goal' && this.timing === 'good') this.outcome = 'saved';   // only ever 'good' when keeping goal
+    const o = this.outcome, off = o === 'wide' || o === 'over';
+    const mine = o === (this.mode === 'kick' ? 'goal' : 'saved');
+    this.retake = this.mode === 'save' && off;
+    if (!this.retake) this.results.push(mine);
     const v = SPOT / this.flyT;
-    if (o === 'goal') { b.vu = -v * 0.5; b.vy = 0; b.vz = 0; }
+    if (o === 'goal') { b.vu = -v * 0.5; b.vy = 0; b.vz = 0; sfx.swish(); }
     else if (o === 'saved') { b.vu = 55; b.vy = (y >= this.diveY ? 1 : -1) * 45; b.vz = 40; sfx.thud(); }
     else { b.vu = -v; b.vy = (y / SPOT) * v; b.vz = 30; }
-    this.msg = { text: o === 'goal' ? (this.mode === 'save' && this.dived ? 'TOO EARLY!' : 'GOAL!') : o === 'saved' ? 'SAVED!' : o === 'wide' ? 'WIDE!' : 'OVER!', color: mine ? '#ffe66b' : '#ffffff', t: 0 };
-    if (mine) { sfx.cheer(true); this.cheer = 1.5; } else sfx.boo();
-    for (const p of this.others) if ((o === 'goal') === (p.team === 0)) p.hop = 1.2;
+    this.msg = { text: o === 'goal' ? (this.timing === 'early' ? 'TOO EARLY!' : this.timing === 'late' ? 'TOO LATE!' : 'GOAL!') : o === 'saved' ? 'SAVED!' : o === 'wide' ? 'WIDE!' : 'OVER!', color: mine ? '#ffe66b' : '#ffffff', t: 0 };
+    if (mine) { sfx.cheer(true); this.cheer = 1.5; } else if (this.retake) sfx.groan(); else sfx.boo();
+    if (!this.retake) for (const p of this.others) if ((o === 'goal') === (p.team === 0)) p.hop = 1.2;
     if (o === 'goal') this.striker.hop = 1.2; else if (o === 'saved') this.keeper.hop = 0.01;
     this.phase = 'result'; this.t = 0;
   }
@@ -291,11 +334,12 @@ class Penalty implements Game {
         if (b.z < 0) { b.z = 0; b.vz = 0; b.vu *= 0.9; b.vy *= 0.9; }
         if (this.outcome === 'goal' && b.u < -ND + 3) { b.u = -ND + 3; b.vu = 0; }
         if (this.t > 1.7) {
-          this.idx++;
+          if (!this.retake) this.idx++;
           if (this.idx < KICKS) this.reset();
           else {
             this.phase = 'over'; this.t = 0; this.autoAt = 2;
             const n = this.results.filter(Boolean).length;
+            sfx.jingle(n >= 3);
             this.newBest = n > this.best;
             if (this.newBest) { this.best = n; localStorage.setItem(`pg.hockey.best.${this.mode}`, String(n)); }
           }
@@ -306,9 +350,9 @@ class Penalty implements Game {
 
     // goalkeeper: on his toes, then the dive
     if (this.dived) this.diveT += dt;
-    const d = this.dived ? clamp(this.diveT / 0.28, 0, 1) : 0, e = d * d * (3 - 2 * d);
+    const d = this.dived ? clamp(this.diveT / this.diveDur, 0, 1) : 0, e = d * d * (3 - 2 * d);
     kp.y = this.diveY * e;
-    kp.z = this.dived ? Math.sin(Math.PI * d) * 5 : 0;
+    kp.z = Math.max(0, this.diveZ * e - 90 * Math.max(0, this.diveT - this.diveDur) ** 2);   // up to the ball, then down
     kp.pose = this.dived && this.diveT > 0 ? pose({ armF: 3, armB: -3, bat: 3 })
       : pose({ crouch: 1, armF: 1.1 + Math.sin(this.now * 9) * 0.25, armB: -1.1 - Math.sin(this.now * 9) * 0.25, bat: 0.2 });
 
@@ -344,17 +388,19 @@ class Penalty implements Game {
       wline(ctx, [0, -GW, GH + 1 - d], [0, GW, GH + 1 - d], col);
     }
   }
+  /** Which way along the line he is stretched. */
+  private lean() { return this.mode === 'save' || this.outcome !== 'goal' ? this.target.y : this.diveY; }
   private body(ctx: Ctx, p: Body) {
     const X = SX(p.u, p.y), Y = SY(p.u, p.y);
     ctx.fillStyle = 'rgba(18,30,12,0.3)'; ctx.fillRect(X - 2, Y, 7, 1); ctx.fillRect(X - 1, Y + 1, 5, 1);
     const jump = Math.round(p.z + (p.hop > 0 ? Math.abs(Math.sin(p.hop * 13)) * 3 : 0));
-    const flat = p === this.keeper && this.dived && this.diveT > 0.1 && Math.abs(this.diveY) > 6;
+    const flat = p === this.keeper && this.dived && this.flat && this.diveT > this.diveDur * 0.4;
     if (!flat) {
       drawPuppet(ctx, X, Y - jump, p.f, p.look, { ...p.pose, thin: true }, p.turn);
       if (p === this.keeper) { ctx.fillStyle = '#f4f1e8'; ctx.fillRect(X - 2, Y - jump - 4, 2, 5); ctx.fillRect(X + 1, Y - jump - 4, 2, 5); }
       return;
     }
-    const dir = Math.sign(sx(0, this.diveY) - sx(0, 0)) || 1;                 // full stretch along the line
+    const dir = Math.sign(sx(0, this.lean()) - sx(0, 0)) || 1;                 // full stretch along the line
     ctx.save();
     ctx.translate(X, Y - 4 - jump); ctx.transform(0, dir, -dir, 0, 0, 0);
     drawPuppet(ctx, 0, 6, p.f, p.look, { ...p.pose, thin: true }, p.turn);
@@ -393,7 +439,7 @@ class Penalty implements Game {
     }
     if (this.mode === 'save' && this.phase === 'fly' && !this.dived) {
       // where the shot is going, and a ring that closes on it as the ball arrives
-      const { y, z } = this.target, left = this.flyT - LEAD - this.t, wide = Math.abs(y) > GW - 1.5;
+      const { y, z } = this.target, left = this.flyT - LEAD - this.t, wide = Math.abs(y) > GW - 1.5 || z > GH - 1;
       const X = SX(0, y), Y = SY(0, y, z) - 1, col = wide ? '#ff5a5a' : left < 0.1 ? '#ffe66b' : '#ffffff';
       const ring = (r: number) => {
         const n = Math.max(16, Math.round(r * 5));
@@ -413,7 +459,7 @@ class Penalty implements Game {
       ctx.fillStyle = r === undefined ? '#ffffff' : r ? '#4fc46a' : '#e0443f'; ctx.fillRect(X + 1, 43, 4, 4);
     }
     if (this.msg && !(this.msg.t > 1.05 && Math.floor(this.msg.t * 20) % 2)) {
-      drawText(ctx, this.msg.text, Math.round(sx(SPOT * 0.5, 0)), Math.round(sy(SPOT * 0.5, 0)) - Math.min(1, this.msg.t * 3) * 8, this.msg.color, { scale: 3, outline: '#1d2a16', center: true });
+      drawText(ctx, this.msg.text, Math.round(sx(58, 0)), Math.round(sy(58, 0)) - Math.min(1, this.msg.t * 3) * 8, this.msg.color, { scale: 3, outline: '#1d2a16', center: true });
     }
     if (this.phase === 'over') {
       const n = this.results.filter(Boolean).length;
@@ -426,7 +472,7 @@ class Penalty implements Game {
   status(): string {
     const n = this.results.filter(Boolean).length, what = this.mode === 'kick' ? 'goals' : 'saves';
     if (this.phase === 'over') return `${n} of ${KICKS} ${what}  ·  best ${this.best}  ·  click to play again`;
-    const hint = this.idx > 0 ? `best ${this.best}`
+    const hint = this.retake ? `${this.outcome === 'over' ? 'over the bar' : 'wide'}, taken again` : this.idx > 0 ? `best ${this.best}`
       : this.mode === 'kick' ? 'click to flick where the target is' : 'click to dive as the ring closes';
     return `stroke ${Math.min(this.idx + 1, KICKS)} of ${KICKS}  ·  ${what} ${n}  ·  ${hint}`;
   }

@@ -242,8 +242,8 @@ class Rally implements Game {
     this.act = { me: 0, cpu: 0 };
     for (const p of [...this.mine, ...this.theirs]) { p.x = p.hx; p.y = p.hy; }
     if (this.kind === 'padel') {
-      // a proper serve: from behind the service line, diagonally into the opposite box, sides alternating each point
-      const d = server === 'me' ? 1 : -1, side = ((this.score[0] + this.score[1]) % 2 ? -1 : 1) * d * 13;
+      // a proper serve: from behind the service line, diagonally into the opposite box: first from the right, then sides alternating each point
+      const d = server === 'me' ? 1 : -1, side = ((this.score[0] + this.score[1]) % 2 ? 1 : -1) * d * 13;
       const [srv, mate] = server === 'me' ? this.mine : this.theirs, [rec, other] = server === 'me' ? this.theirs : this.mine;
       Object.assign(srv, { x: d * (SERVICE_LINE + 6), y: side }); Object.assign(mate, { x: d * 14, y: -side });
       Object.assign(rec, { x: -d * (SERVICE_LINE + 3), y: -side }); Object.assign(other, { x: -d * 26, y: side });
@@ -253,9 +253,13 @@ class Rally implements Game {
       const [srv, mate] = server === 'me' ? this.mine : this.theirs, [rec, other] = server === 'me' ? this.theirs : this.mine;
       Object.assign(srv, { x: d * (LEN + 5), y: side }); Object.assign(mate, { x: d * (LEN - 2), y: -side });
       Object.assign(rec, { x: -d * (LEN + 2), y: -side }); Object.assign(other, { x: -d * (KITCHEN + 5), y: side });
+    } else {
+      // squash: a server who holds changes box each time, and serves to the other back quarter
+      const side = this.score[server === 'me' ? 0 : 1] % 2 ? -10 : 10;
+      this.mine[0].y = server === 'me' ? side : -side; this.theirs[0].y = -this.mine[0].y;
     }
   }
-  /** Where a padel or pickleball serve is aimed: the service box diagonally opposite the server. */
+  /** Where a serve is aimed: diagonally opposite the server, or the other back quarter in squash. */
   private serveAim(server: Body) { return -Math.sign(server.y || 1) * rand(7, 21); }
 
   private at(f: Flight, t: number): V {
@@ -284,7 +288,7 @@ class Rally implements Game {
     this.theirs[this.act.cpu].swing = 0; sfx.racket(this.kind);
     const r = Math.random(), smashP = serve ? 0 : afterWeak ? 0.55 : 0.12 + 0.03 * this.score[0];
     const wide = rand(-WID + 6, WID - 6), away = me.y > 0 ? rand(-WID + 6, -4) : rand(4, WID - 6);
-    if (serve && this.kind !== 'squash') this.launch('me', 'drive', this.serveAim(this.theirs[0]));
+    if (serve) this.launch('me', 'drive', this.serveAim(this.theirs[0]));
     else if (this.kind === 'pickleball') {
       const early = this.rally < 2;                           // the return of serve has to bounce
       if (!early && r < (afterWeak ? 0.55 : 0.08 + 0.015 * this.score[0])) this.launch('me', 'smash', away);
@@ -302,7 +306,7 @@ class Rally implements Game {
     const get = (p: number) => Math.random() < (this.kind === 'pickleball' ? 1 - (1 - p) * 0.55 : p) - tired;   // pickleball rallies run long: they get more back
     const away = (foe.y > 0 ? -1 : 1) * (WID - 7), any = rand(-WID + 6, WID - 6);
     sfx.racket(this.kind);
-    if (q === 'serve' && this.kind !== 'squash') this.launch('cpu', 'drive', this.serveAim(this.mine[0]), { returns: Math.random() < 0.9 });
+    if (q === 'serve') this.launch('cpu', 'drive', this.serveAim(this.mine[0]), { returns: Math.random() < 0.9 });
     else if (q === 'perfect' && Math.random() < 0.4) { this.launch('cpu', 'smash', away, { returns: get(0.35) }); this.say(this.kind === 'squash' ? 'KILL!' : 'SMASH!', '#ffe66b'); }
     else if (q === 'perfect') { this.launch('cpu', 'short', away, { returns: get(0.6) }); if (this.kind === 'pickleball') this.say('DINK!', '#ffe66b'); }
     else if (q === 'weak' && Math.random() < 0.2) this.launch('cpu', 'fault', any);
@@ -322,10 +326,10 @@ class Rally implements Game {
     if (why) this.say(why, '#ffffff');
     if (who === 0) sfx.clap(); else sfx.groan();
     for (const p of who === 0 ? [...this.mine, ...this.fansFar, ...this.fansNear] : this.theirs) p.hop = 1 + Math.random() * 0.3;
-    this.server = who === 0 ? 'me' : 'cpu';
+    if (this.kind !== 'padel') this.server = who === 0 ? 'me' : 'cpu';   // in padel one side serves the whole game
     const [a, b] = this.score;
     if (this.kind === 'padel' && Math.max(a, b) >= 4 && Math.abs(a - b) >= 2) {   // that point took the game
-      this.games[who]++; this.score = [0, 0];
+      this.games[who]++; this.score = [0, 0]; this.server = this.server === 'me' ? 'cpu' : 'me';
       if (!why) this.say(who === 0 ? 'GAME!' : 'GAME CPU', who === 0 ? '#ffe66b' : '#ffffff');
     }
   }
@@ -353,7 +357,7 @@ class Rally implements Game {
     if (a < T_PERFECT) this.myShot('perfect');
     else if (a < T_GOOD) this.myShot('good');
     else if (a < T_WEAK) this.myShot('weak');
-    else this.say(err < 0 ? 'TOO EARLY' : 'TOO LATE', '#ffffff');
+    else { sfx.whoosh(); this.say(err < 0 ? 'TOO EARLY' : 'TOO LATE', '#ffffff'); }
   }
 
   update(dt: number) {
@@ -373,7 +377,7 @@ class Rally implements Game {
       Object.assign(this.sh, { x, y, z });
       let n = 0, u = f.t;
       while (n < f.segs.length - 1 && u > f.segs[n].T) u -= f.segs[n++].T;
-      if (n > f.si) { f.si = n; sfx.ballBounce(f.segs[n].a[2] > 1 ? 1 : 0.7); }   // off a wall, or off the floor
+      if (n > f.si) { f.si = n; sfx.ballBounce(this.kind, f.segs[n].a[2] > 1 ? 1 : 0.7); }   // off a wall, or off the floor
       if (!f.fault) {
         const [hx, hy] = this.at(f, f.hitAt), side = squash || f.to === 'me' ? 1 : -1;
         const taker = f.to === 'me' ? this.mine[this.act.me] : this.theirs[this.act.cpu];
@@ -389,7 +393,7 @@ class Rally implements Game {
     } else if (this.phase === 'point') {
       this.sh.z = 0;
       if (this.t > 1.4) {
-        if (this.won() !== null) { this.phase = 'over'; this.t = 0; }
+        if (this.won() !== null) { this.phase = 'over'; this.t = 0; sfx.jingle(this.won() === 0); }
         else this.startPoint(this.server);
       }
     } else if (this.auto && this.t > 2.5) this.onClick();
@@ -494,7 +498,7 @@ class Rally implements Game {
   status(): string {
     const [ca, cb] = this.calls();
     const sc = this.kind === 'padel' ? `you ${ca}  ·  cpu ${cb}  ·  games ${this.games[0]}\u2011${this.games[1]} (first to ${GAMES})`
-      : `you ${ca}  ·  cpu ${cb}  ·  first to ${WIN[this.kind]}`;
+      : `you ${ca}  ·  cpu ${cb}  ·  ${this.kind === 'pickleball' ? `to ${WIN.pickleball}, win by 2` : `first to ${WIN[this.kind]}`}`;
     if (this.phase === 'over') return `${sc}  ·  click to play again`;
     if (this.phase === 'serve' && this.server === 'me') return `${sc}  ·  click to serve`;
     return `${sc}  ·  ${this.score[0] + this.score[1] + this.games[0] + this.games[1] < 2 ? 'click to swing when the ring closes' : `longest rally ${this.best}`}`;

@@ -1,11 +1,12 @@
 import type { Game, GameEntry } from '../../engine/types';
 import { HX, sx, sy, depth, setView, hash, vnoise, rand, clamp, lerp } from '../../engine/iso';
-import { SX, SY } from '../../engine/isodraw';
+import { SX, SY, wline } from '../../engine/isodraw';
 import { drawPuppet, drawShadow, pose, type Look } from '../../engine/puppet';
 import { drawText } from '../../engine/font';
 import { sfx } from '../../engine/audio';
 import { paintIsland, slab, grass, say, tickMsg, drawMsg, type Msg } from '../../engine/island';
 import { makeTree } from '../cricket/ground';
+import { Gallery, ROPE_X, ROPE_Y, ropePosts } from './gallery';
 
 /**
  * Mini putting: six holes on one sloping green. First click stops the sweeping
@@ -30,10 +31,11 @@ const CUP = 1.7, CUP_SPEED = 48;
 const MAX_D = 120;
 const BUNKER: [number, number, number] = [6, 46, 9];
 const ISLAND = slab(82, 62);
+const BANK = slab(91, 71), LAND: typeof ISLAND = (x, y, px, py) => BANK(x + 8, y + 8, px, py);   // the island also has a strip of rough along the two far sides, for the crowd
 const inside = (x: number, y: number) => ISLAND(x, y, Math.round(sx(x, y)), Math.round(sy(x, y))) <= 0.97;
 const fringe = (x: number, y: number) => ISLAND(x, y, Math.round(sx(x, y)), Math.round(sy(x, y))) > 0.86;
 const inBunker = (x: number, y: number) => Math.hypot((x - BUNKER[0]) / 1.4, y - BUNKER[1]) < BUNKER[2];
-const TREES: [number, number, number, number][] = [[-70, -50, 0.7, 5], [78, 48, 0.5, 14], [-84, 30, 0.45, 23]];
+const TREES: [number, number, number, number][] = [[-70, -50, 0.7, 5], [78, 48, 0.5, 14], [-86, 45, 0.45, 23]];
 
 const GREEN = ['#a6d36a', '#98c95e', '#8bbd53', '#7eb04a'];
 function greenColor(x: number, y: number, px: number, py: number): string {
@@ -52,7 +54,7 @@ let cached: Scene | null = null;
 function buildScene(): Scene {
   if (cached) return cached;
   setView('iso');
-  return (cached = { bg: paintIsland(ISLAND, greenColor), trees: TREES.map(([, , s, seed]) => makeTree(s, seed)) });
+  return (cached = { bg: paintIsland(LAND, greenColor), trees: TREES.map(([, , s, seed]) => makeTree(s, seed)) });
 }
 
 type Phase = 'aim' | 'power' | 'roll' | 'holed' | 'over';
@@ -70,7 +72,9 @@ class Golf implements Game {
   private best = Number(localStorage.getItem('pg.golf.best') ?? 0);
   private newBest = false;
   private msg: Msg | null = null;
+  private crowd = new Gallery();
   private auto = new URLSearchParams(location.search).has('auto');
+  private groanAt = -9;                  // when the crowd last groaned, so it does not groan twice
   private autoAim = 0; private autoPow = 0;
 
   constructor() { this.startHole(0); }
@@ -86,9 +90,10 @@ class Golf implements Game {
     this.phase = 'aim'; this.t = rand(0, 2);
     // the computer reads the break a little: aim up the slope, by a varying amount
     const [hx, hy] = this.H.h, [s0, s1] = this.H.s, d = Math.hypot(hx - this.ball.x, hy - this.ball.y);
-    const tx = hx - s0 * d * rand(0.05, 0.16), ty = hy - s1 * d * rand(0.05, 0.16);
-    this.autoAim = Math.atan2(ty - this.ball.y, tx - this.ball.x) - this.direct();
-    this.autoPow = d + rand(-4, 10);
+    const tx = hx - s0 * d * rand(0.008, 0.02), ty = hy - s1 * d * rand(0.008, 0.02);
+    const off = Math.atan2(ty - this.ball.y, tx - this.ball.x) - this.direct();
+    this.autoAim = clamp(Math.atan2(Math.sin(off), Math.cos(off)), -0.7, 0.7);     // the short way round, and within the sweep
+    this.autoPow = clamp(d + rand(-4, 10), 7, MAX_D - 1);
   }
   /** Angle straight at the hole. */
   private direct() { const [hx, hy] = this.H.h; return Math.atan2(hy - this.ball.y, hx - this.ball.x); }
@@ -107,22 +112,29 @@ class Golf implements Game {
       const v = Math.sqrt(2 * MU * this.dist), b = this.ball;
       b.vx = Math.cos(this.aim) * v; b.vy = Math.sin(this.aim) * v;
       this.last = [b.x, b.y]; this.strokes++; this.swing = 0;
-      this.phase = 'roll'; this.t = 0; sfx.tap();
+      this.phase = 'roll'; this.t = 0; sfx.tap(0.6 + 0.6 * this.dist / MAX_D);
     }
   }
 
-  private endHole() {
+  private groan() { sfx.groan(); this.crowd.react('oh'); this.groanAt = this.now; }
+
+  private endHole(holed: boolean) {
     const n = this.strokes, d = n - PAR;
     this.cards.push(n); this.total += n;
-    const name = n === 1 ? 'HOLE IN ONE!' : d <= -1 ? 'BIRDIE!' : d === 0 ? 'PAR' : d === 1 ? 'BOGEY' : n >= MAX_STROKES ? 'PICKED UP' : `+${d}`;
+    const name = n === 1 ? 'HOLE IN ONE!' : d <= -1 ? 'BIRDIE!' : d === 0 ? 'PAR' : d === 1 ? 'BOGEY' : !holed ? 'PICKED UP' : `+${d}`;
     this.flash(name, d < 0 ? '#ffe66b' : '#ffffff', this.H.h[0], this.H.h[1], d < 0 ? 2 : 1);
-    if (n === 1) sfx.cheer(true); else if (d < 0) sfx.clap();
+    if (n === 1) { sfx.cheer(true); this.crowd.react('cheer'); }
+    else if (d < 0) { sfx.clap(); sfx.cheer(); this.crowd.react('cheer'); }
+    else if (d === 0) { sfx.applause(); this.crowd.react('clap'); }
+    else if (holed) { sfx.applause(0.5); this.crowd.react('clap', 0.5); }
+    else if (this.now - this.groanAt > 1.2) this.groan();
     this.phase = 'holed'; this.t = 0;
   }
 
   update(dt: number) {
     this.now += dt; this.t += dt; this.swing += dt;
     this.msg = tickMsg(this.msg, dt, 1.5);
+    this.crowd.update(dt);
     const b = this.ball, [hx, hy] = this.H.h, [s0, s1] = this.H.s;
     switch (this.phase) {
       case 'aim':
@@ -141,16 +153,16 @@ class Golf implements Game {
           b.x += b.vx * h; b.y += b.vy * h;
           const dc = Math.hypot(b.x - hx, b.y - hy), sp2 = Math.hypot(b.vx, b.vy);
           if (dc < CUP) {
-            if (sp2 < CUP_SPEED) { b.x = hx; b.y = hy; b.z = -2; b.vx = b.vy = 0; sfx.cup(); this.endHole(); break; }
+            if (sp2 < CUP_SPEED) { b.x = hx; b.y = hy; b.z = -2; b.vx = b.vy = 0; sfx.cup(); this.endHole(true); break; }
             // too fast: it lips out, kicked sideways
             const nx = (b.x - hx) / dc, ny = (b.y - hy) / dc, dot = b.vx * nx + b.vy * ny;
             b.vx = (b.vx - 1.4 * dot * nx) * 0.7; b.vy = (b.vy - 1.4 * dot * ny) * 0.7;
             b.x = hx + nx * (CUP + 0.1); b.y = hy + ny * (CUP + 0.1);
-            sfx.tap(); this.flash('LIPPED OUT', '#ffffff', hx, hy, 1);
+            sfx.tap(0.7); this.groan(); this.flash('LIPPED OUT', '#ffffff', hx, hy, 1);
           }
           if (!inside(b.x, b.y)) {                                   // rolled off the island
-            b.vx = b.vy = 0; this.strokes++;
-            this.flash('OFF THE EDGE +1', '#ffffff', b.x, b.y, 1); sfx.thud();
+            b.vx = b.vy = 0; this.strokes = Math.min(MAX_STROKES, this.strokes + 1);
+            this.flash('OUT OF BOUNDS +1', '#ffffff', b.x, b.y, 1); sfx.thud(); this.groan();
             [b.x, b.y] = this.last; this.settle(); break;
           }
           // it stops once slow, if the slope is gentle enough to hold it
@@ -172,7 +184,7 @@ class Golf implements Game {
 
   private settle() {
     if (this.phase !== 'roll') return;
-    if (this.strokes >= MAX_STROKES) { this.endHole(); return; }
+    if (this.strokes >= MAX_STROKES) { this.endHole(false); return; }
     this.ready();
   }
 
@@ -180,7 +192,7 @@ class Golf implements Game {
     this.phase = 'over'; this.t = 0;
     this.newBest = !this.best || this.total < this.best;
     if (this.newBest) { this.best = this.total; localStorage.setItem('pg.golf.best', String(this.best)); }
-    sfx.jingle(this.total <= PAR * HOLES.length);
+    sfx.jingle(this.total <= PAR * HOLES.length); this.crowd.react(this.total <= PAR * HOLES.length ? 'cheer' : 'clap');
   }
 
   // ---- drawing ---------------------------------------------------------------
@@ -241,6 +253,12 @@ class Golf implements Game {
     this.chevrons(ctx);
     if (this.phase === 'aim' || this.phase === 'power') this.guide(ctx);
     const b = this.ball, [hx, hy] = this.H.h;
+    // the crowd is along the far sides, so it is behind everything on the green
+    this.crowd.draw(ctx, SX(b.x, b.y), this.phase === 'aim' || this.phase === 'power');
+    ropePosts().forEach(([x, y], i, all) => {
+      ctx.fillStyle = '#e8e2d0'; ctx.fillRect(SX(x, y), SY(x, y, 7), 1, 7); ctx.fillStyle = '#d9463a'; ctx.fillRect(SX(x, y), SY(x, y, 7), 1, 1);
+      const n = all[i + 1]; if (n && (n[0] === ROPE_X || n[1] === ROPE_Y)) wline(ctx, [x, y, 6], [n[0], n[1], 6], '#f4f1e8', 1.5);
+    });
     const list: { key: number; draw: () => void }[] = [];
     TREES.forEach(([x, y], i) => list.push({ key: depth(x, y), draw: () => { const im = this.s.trees[i]; ctx.drawImage(im, Math.round(sx(x, y) - im.width / 2), Math.round(sy(x, y) - im.height + 1)); } }));
     list.push({ key: depth(hx, hy), draw: () => this.cupAndFlag(ctx) });

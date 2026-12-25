@@ -15,7 +15,9 @@ import { paintIsland, slab, say, tickMsg, drawMsg, walk, faceTo, type Msg } from
  */
 type Ctx = CanvasRenderingContext2D;
 const CL = 52, CW = 26, NET_Z = 20, TARGET = 7;
-const T_GOOD = 0.07, T_OK = 0.15;
+const T_GOOD = 0.03, T_OK = 0.12;
+/** A touch between good and ok can go wrong, more often the further off it was. */
+const risk = (a: number) => (a < T_GOOD ? 0 : lerp(0.25, 0.8, (a - T_GOOD) / (T_OK - T_GOOD)));
 const SAND = ['#f0dca8', '#e8d29a', '#dfc68c', '#d4b97e'];
 const SEA = ['#4fb3c9', '#45a5bb'];
 const ISLAND = slab(92, 60);
@@ -70,7 +72,8 @@ class Volleyball implements Game {
   private kind: Kind = 'dead';
   private phase: Phase = 'serve';
   private t = 0; private now = 0; private ft = 0;
-  private clicked = false; private hitQ = 0;          // 2 great, 1 ok, 0 weak
+  private clicked = false; private hitQ = 0;          // 2 great, 1 ok, -1 missed
+  private off: 'EARLY' | 'LATE' = 'LATE';             // which side of the moment the last click fell
   private mine = 0; private theirs = 0; private myServe = true;
   private cpuServer = 0;
   private rally = 0;
@@ -99,7 +102,7 @@ class Volleyball implements Game {
   private launch(kind: Kind, x1: number, y1: number, z1: number, T: number, H: number) {
     const b = this.ball;
     this.fl = { x0: b.x, y0: b.y, z0: b.z, x1, y1, z1, T, H };
-    this.kind = kind; this.ft = 0; this.clicked = false; this.autoErr = rand(-0.12, 0.12);
+    this.kind = kind; this.ft = 0; this.clicked = false; this.autoErr = rand(-0.07, 0.07);
   }
   /** A spot in the far court for us to aim at, or in ours for them. */
   private spot(side: 1 | -1, deep = false): [number, number] { return [side * rand(deep ? 30 : 14, CL - 6), rand(-CW + 4, CW - 4)]; }
@@ -113,7 +116,7 @@ class Volleyball implements Game {
     if (this.phase === 'serve' && this.myServe && this.t > 0.4) {      // toss and hit it over
       const [x, y] = this.spot(-1, true);
       this.ball = { x: this.me.x - 1, y: this.me.y, z: 20 };
-      this.me.jump = 0; sfx.slap(0.7);
+      this.me.jump = 0; sfx.spike(0.7);
       this.launch('myServe', x, y, 6, 1.2, 18);
       this.phase = 'rally'; this.rally = 0; this.t = 0;
       return;
@@ -124,24 +127,30 @@ class Volleyball implements Game {
     if (err < -0.32) return;                                          // far too early to count
     this.clicked = true;
     const a = Math.abs(err);
+    this.off = err < 0 ? 'EARLY' : 'LATE';
     this.hitQ = a < T_GOOD ? 2 : a < T_OK ? 1 : -1;
     if (this.kind === 'mySet') this.me.jump = 0;
-    if (this.hitQ < 0) { this.flash(err < 0 ? 'TOO EARLY' : 'TOO LATE', '#ffffff', 1); return; }
+    if (this.hitQ < 0) { sfx.whoosh(); this.flash(`TOO ${this.off}`, '#ffffff', 1); return; }
     // in reach: play it now from wherever the ball is
-    this.contact();
+    this.contact(Math.random() < risk(a));
   }
 
   /** My touch on the ball: a dig up to my partner, or the spike. */
-  private contact() {
+  private contact(wild: boolean) {
     const b = this.ball;
+    if (wild) {                                                       // off the forearms, or into the block
+      if (this.kind === 'cpuHit') { sfx.volley(); this.launch('dead', b.x + rand(8, 16), b.y + (b.y > 0 ? 14 : -14), 0, 0.7, 10); this.point(false, `${this.off}: BAD DIG`); }
+      else { sfx.spike(0.6); this.launch('dead', 12, b.y + rand(-4, 4), 0, 0.35, 0); this.point(false, `${this.off}: BLOCKED`); }
+      return;
+    }
     if (this.kind === 'cpuHit') {
-      sfx.bump(); this.rally++;
+      sfx.volley(); this.rally++;
       if (this.hitQ === 2) this.flash('GREAT DIG', '#ffe66b', 1);
       this.launch('myPass', 12, this.mate.y + rand(-2, 2), 16, 0.95, this.hitQ === 2 ? 12 : 18);
       this.mate.hx = 12; this.mate.hy = clamp(b.y * 0.3, -12, 12);
     } else {
       const [x, y] = this.spot(-1, this.hitQ === 2);
-      sfx.slap(this.hitQ === 2 ? 1 : 0.6); sfx.whoosh();
+      sfx.spike(this.hitQ === 2 ? 1 : 0.6);
       if (this.hitQ === 2) this.flash('SPIKE!', '#ffe66b');
       this.launch('myHit', x, y, 4, this.hitQ === 2 ? 0.42 : 0.65, this.hitQ === 2 ? 1 : 6);
     }
@@ -169,16 +178,16 @@ class Volleyball implements Game {
         // can they dig it? Easier off a serve or a weak hit
         const chance = this.kind === 'myServe' ? 0.9 : this.hitQ === 2 ? 0.3 : 0.75;
         if (Math.random() < chance) {
-          sfx.bump();
+          sfx.volley();
           const digger = Math.hypot(c0.x - b.x, c0.y - b.y) < Math.hypot(c1.x - b.x, c1.y - b.y) ? 0 : 1;
           this.cpuServer = 1 - digger;                                // the other one sets
           this.launch('cpuPass', -12, rand(-8, 8), 16, 0.95, 16);
         } else { b.z = 0; this.point(true, this.kind === 'myServe' ? 'ACE!' : 'KILL!'); }
         break;
       }
-      case 'cpuPass': sfx.bump(); this.launch('cpuSet', -7, rand(-14, 14), 23, 0.85, 12); break;
+      case 'cpuPass': sfx.volley(); this.launch('cpuSet', -7, rand(-14, 14), 23, 0.85, 12); break;
       case 'cpuSet': {
-        sfx.slap(0.8); sfx.whoosh();
+        sfx.spike(0.8);
         this.cpu[1 - this.cpuServer].jump = 0;
         if (Math.random() < 0.08) { this.launch('dead', 3, b.y, 10, 0.3, 0); this.flash('INTO THE NET', '#ffffff', 1); this.point(true, 'NET!'); break; }
         const [x, y] = this.spot(1, Math.random() < 0.6);
@@ -190,12 +199,12 @@ class Volleyball implements Game {
       case 'cpuHit':
         // nobody played it
         this.launch('dead', b.x + (b.x - this.fl.x0) * 0.1, b.y, 0, 0.15, 0);
-        this.point(false, this.clicked ? 'MISSED IT' : 'DOWN!');
+        this.point(false, this.clicked ? `TOO ${this.off}` : 'TOO LATE');
         break;
-      case 'myPass': sfx.bump(); this.launch('mySet', 7, clamp(this.mate.y + rand(-6, 6), -16, 16), 22, 0.95, 14); this.me.hx = 9; this.me.hy = this.fl.y1; break;
+      case 'myPass': sfx.volley(); this.launch('mySet', 7, clamp(this.mate.y + rand(-6, 6), -16, 16), 22, 0.95, 14); this.me.hx = 9; this.me.hy = this.fl.y1; break;
       case 'mySet':
         this.launch('dead', 4, b.y, 0, 0.3, 2);
-        this.point(false, this.clicked ? 'MISHIT' : 'NO SPIKE');
+        this.point(false, this.clicked ? `TOO ${this.off}` : 'TOO LATE');
         break;
       case 'dead': break;
     }
@@ -223,7 +232,7 @@ class Volleyball implements Game {
       b.x = s.x + (this.myServe ? -1 : 1); b.y = s.y; b.z = 14 + Math.abs(Math.sin(this.now * 3)) * 4;
       if (!this.myServe && this.t > 1.2) {                             // they serve
         const [x, y] = this.spot(1, true);
-        b.z = 20; s.jump = 0; sfx.slap(0.7);
+        b.z = 20; s.jump = 0; sfx.spike(0.7);
         this.phase = 'rally'; this.rally = 0; this.t = 0;
         this.launch('cpuHit', x, y, 5, 1.15, 16);
         this.me.hx = x; this.me.hy = y;
