@@ -3,12 +3,12 @@ import { HX, sx, sy, setView, hash, vnoise, rand, clamp, lerp, type Cam } from '
 import { drawText } from '../../engine/font';
 import { sfx } from '../../engine/audio';
 import { paintIsland, slab, grass, say, tickMsg, drawMsg, type Msg } from '../../engine/island';
-import { SKIN, shade } from '../cricket/venue';
+import { shade } from '../cricket/venue';
 
 /**
  * Kancha: glass marbles in a ring scratched in the dust. You shoot from below
  * the ring and a friend from above. First click stops the swinging line, the
- * second lets the finger go: the further back it is bent, the harder the shot.
+ * second shoots: the further back the marble is drawn, the harder the shot.
  * A marble knocked out of the ring is yours to keep, and earns another go.
  * Three rings, with more marbles and a friend with a better eye each time.
  * Seen from close above: world x runs across the screen, y toward the viewer.
@@ -169,7 +169,7 @@ class Kancha implements Game {
       this.pow = this.side ? this.plan.p : this.bend(this.t);
       this.shot = this.launch(this.aim, this.pow);
       this.shotCol = this.side ? FRIENDS : YOURS;
-      this.phase = 'roll'; this.t = 0; this.acc = 0; sfx.marble(0.2);
+      this.phase = 'roll'; this.t = 0; this.acc = 0; sfx.flick(this.pow);
     }
   }
 
@@ -215,7 +215,7 @@ class Kancha implements Game {
         if (!b.out || was[i]) return;
         this.wonNow++; this.kept[this.side]++; this.here[this.side]++; this.pots[this.side].push(b.c);
         this.msg = say(this.side ? 'FRIEND +1' : `+${this.wonNow}`, this.side ? '#ffffff' : '#ffe66b', sx(b.x, b.y), sy(b.x, b.y) - 8);
-        sfx.catch();
+        sfx.marbles();
       });
     }
     if (moving && this.t < 6) return;
@@ -236,31 +236,6 @@ class Kancha implements Game {
   }
 
   // ---- drawing ---------------------------------------------------------------
-  /** A fat line with round ends, for fingers and arms. */
-  private limb(ctx: Ctx, x0: number, y0: number, x1: number, y1: number, r: number, col: string) {
-    const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0)));
-    ctx.fillStyle = col;
-    for (let i = 0; i <= n; i++) {
-      const x = Math.round(lerp(x0, x1, i / n)), y = Math.round(lerp(y0, y1, i / n));
-      for (let j = -r; j <= r; j++) { const w = Math.round(Math.sqrt(r * r + r * 0.8 - j * j)); ctx.fillRect(x - w, y + j, w * 2 + 1, 1); }
-    }
-  }
-  /** The shooting hand: thumb planted in the dust, forefinger bent back like a bow behind the marble. */
-  private hand(ctx: Ctx, side: Side, a: number, pull: number) {
-    const X = sx(0, 0), Y = sy(0, side ? -LINE_Y : LINE_Y), up = side ? 1 : -1, skin = SKIN[side ? 1 : 0], dark = shade(skin, 0.68), mid = shade(skin, 0.86);
-    const ca = Math.cos(side ? -a : a), sa = Math.sin(side ? -a : a);
-    // local u runs along the shot, v to the right of it
-    const at = (u: number, v: number): [number, number] => { const h = v * ca + u * sa, w = u * ca - v * sa; return [X + h * (side ? -1 : 1), Y + w * up * 0.95]; };
-    const seg = (p: [number, number], q: [number, number], r: number, col: string) => { this.limb(ctx, ...at(...p), ...at(...q), r + 1, dark); this.limb(ctx, ...at(...p), ...at(...q), r, col); };
-    const sleeve = side ? '#c9584c' : '#4f8fc0';
-    seg([-34, 11], [-52, 18], 5, skin);                             // forearm, then the sleeve
-    seg([-54, 19], [-62, 22], 7, sleeve);
-    seg([-30, 2], [-19, -12], 2, mid);                              // thumb
-    seg([-30, 8], [-33, 9], 8, skin);                               // palm
-    for (const [u, v] of [[-22, 17], [-20, 12]]) seg([u - 6, v], [u, v], 2, mid);   // curled fingers
-    const knee: [number, number] = [-19 - pull * 2, 5 + pull * 5], tip: [number, number] = [-9 - pull * 11, -pull * 2];
-    seg([-26, 5], knee, 2, skin); seg(knee, tip, 2, skin);          // forefinger
-  }
   /** Where the line you are aiming along first meets a marble. */
   private reach(a: number): number {
     const [x, y] = this.from, ux = Math.cos(this.ahead + a), uy = Math.sin(this.ahead + a);
@@ -273,7 +248,7 @@ class Kancha implements Game {
   }
   private guide(ctx: Ctx, a: number) {
     const [x, y] = this.from, ux = Math.cos(this.ahead + a), uy = Math.sin(this.ahead + a), to = this.reach(a), hit = to < 150;
-    ctx.fillStyle = this.phase === 'power' ? '#ffe66b' : '#ffffff';
+    ctx.fillStyle = this.side ? FRIENDS[1] : this.phase === 'power' ? '#ffe66b' : '#ffffff';
     for (let d = 10 + (this.now * 10) % 5; d < to; d += 5) ctx.fillRect(Math.round(sx(x + ux * d, 0)), Math.round(sy(0, y + uy * d)) - 3, 2, 1);
     if (!hit) return;
     // a ghost of your marble where it would strike
@@ -292,19 +267,20 @@ class Kancha implements Game {
     this.pot(ctx, 0); this.pot(ctx, 1);
     const mine: Phase[] = ['aim', 'power'], busy = mine.includes(this.phase), side = this.side;
     const a = this.phase === 'aim' ? (side ? lerp(this.plan.a - 0.25, this.plan.a, clamp(this.t, 0, 1)) : this.swing(this.t)) : this.aim;
-    if (busy && !side) this.guide(ctx, a);
+    if (busy) this.guide(ctx, a);
     const list = [...this.balls.filter((b) => !b.out || b.gone < 0.7 || this.phase === 'roll' && (b.vx || b.vy)), ...(this.shot && (this.phase === 'roll' || this.phase === 'next') ? [this.shot] : [])].sort((p, q) => p.y - q.y);
     const col = side ? FRIENDS : YOURS;
     for (const b of list) {
       if (b.out && b.gone > 0.4 && Math.floor(b.gone * 14) % 2) continue;                 // picked up
       drawBall(ctx, sx(b.x, b.y), sy(b.x, b.y), b.r, b.c < 0 ? this.shotCol : GLASS[b.c], b.roll);
     }
-    if (busy || this.phase === 'roll' && this.t < 0.45) {
-      const pull = this.phase === 'power' ? (side ? this.plan.p * clamp(this.t / 0.6, 0, 1) : this.bend(this.t)) : 0;
-      this.hand(ctx, side, a, this.phase === 'roll' ? -0.6 : pull);
-      if (busy) { const [x, y] = this.from; drawBall(ctx, sx(x, y), sy(x, y), RS, col); }
+    const pull = this.phase === 'power' ? (side ? this.plan.p * clamp(this.t / 0.6, 0, 1) : this.bend(this.t)) : 0;
+    if (busy) {
+      // no hand to show the strength, so the marble itself is drawn back along the line
+      const [x0, y0] = this.from, x = x0 - Math.cos(this.ahead + a) * pull * 12, y = y0 - Math.sin(this.ahead + a) * pull * 12;
+      drawBall(ctx, sx(x, y), sy(x, y), RS, col, -pull * 2);
       if (this.phase === 'power' && !side) {
-        const X = Math.round(sx(-22, 0)), Y = Math.round(sy(0, LINE_Y)) + 22, h = Math.round(38 * pull);
+        const X = Math.round(sx(38, 0)), Y = Math.round(sy(0, LINE_Y)) + 26, h = Math.round(38 * pull);
         ctx.fillStyle = '#3a2a1c'; ctx.fillRect(X - 1, Y - 39, 8, 40);
         ctx.fillStyle = '#f0dcb4'; ctx.fillRect(X, Y - 38, 6, 38);
         ctx.fillStyle = pull > 0.75 ? '#e8574a' : pull > 0.4 ? '#f2a33a' : '#7ba83a'; ctx.fillRect(X, Y - h, 6, h);

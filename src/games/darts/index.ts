@@ -3,19 +3,19 @@ import { W, H, HX, setView, hash, vnoise, rand, clamp, lerp } from '../../engine
 import { drawText, textWidth } from '../../engine/font';
 import { sfx } from '../../engine/audio';
 import { say, tickMsg, drawMsg, type Msg } from '../../engine/island';
-import { R, T_IN, T_OUT, D_IN, BULL, OUTER, CX, CY, clear, dart3, arm, flush, REST, type V3 } from './scene';
+import { R, T_IN, T_OUT, D_IN, BULL, OUTER, CX, CY, clear, dart3, flush, REST, type V3 } from './scene';
 
 /**
  * Darts in a pub, seen through the thrower's own eyes: the board is at eye
- * height on the wall in front, your arm comes up from the bottom corner. The crosshair drifts over the
- * board; click to throw where it is. Five rounds of three darts. Treble 20 is
- * the big score, the bull is 50.
- * The room and board face you square on; the arm and darts are small 3D models (scene.ts).
+ * height on the wall in front and the next dart waits below it. The
+ * crosshair drifts over the board; click to throw where it is. Five rounds of
+ * three darts. Treble 20 is the big score, the bull is 50.
+ * The room and board face you square on; the darts are small 3D models (scene.ts).
  */
 type Ctx = CanvasRenderingContext2D;
 const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
 const ROUNDS = 5, DARTS = 3;
-// one throw, in seconds from the click: draw back, snap forward and let go, dart lands, arm drops and comes back with the next
+// one throw, in seconds from the click: draw back, snap forward and let go, dart lands, the next one comes up from below
 const DRAW = 0.13, RELEASE = 0.21, LAND = 0.47, DROP = 0.5, READY = 0.95;
 
 const segAt = (dx: number, dy: number) => Math.floor(((((Math.atan2(dx, -dy) * 180) / Math.PI + 9) % 360) + 360) % 360 / 18);
@@ -161,7 +161,7 @@ class Darts implements Game {
   private rounds: number[] = [];
   private stuck: Dart[] = [];
   private fly: Dart | null = null;
-  private armT = DROP + 0.1;                                  // the arm's own clock: seconds since the last throw began
+  private heldT = DROP + 0.1;                                  // the held dart's own clock: seconds since the last throw began
   private aimT = rand(0, 10);
   private lock: [number, number] = [0, 0];                    // where the crosshair was when you clicked
   private lit: { seg: number; ring: number; t: number } | null = null;
@@ -179,32 +179,31 @@ class Darts implements Game {
 
   onClick() {
     if (this.phase === 'over') {
-      if (this.t > 0.8) { sfx.blip(); this.round = 0; this.dart = 0; this.score = 0; this.roundPts = 0; this.rounds = []; this.stuck = []; this.newBest = false; this.phase = 'aim'; this.t = 0; this.armT = DROP + 0.1; }
+      if (this.t > 0.8) { sfx.blip(); this.round = 0; this.dart = 0; this.score = 0; this.roundPts = 0; this.rounds = []; this.stuck = []; this.newBest = false; this.phase = 'aim'; this.t = 0; this.heldT = DROP + 0.1; }
       return;
     }
-    if (this.phase !== 'aim' || this.armT < READY) return;
+    if (this.phase !== 'aim' || this.heldT < READY) return;
     this.lock = this.cross();
-    this.phase = 'throw'; this.t = 0; this.armT = 0;
+    this.phase = 'throw'; this.t = 0; this.heldT = 0;
   }
 
   update(dt: number) {
     this.now += dt; this.t += dt;
     if (this.phase === 'aim') this.aimT += dt;
-    // between rounds and at the end the arm stays down
-    this.armT = this.phase === 'collect' || this.phase === 'over' ? Math.min(this.armT + dt, 0.72) : this.armT + dt;
+    // between rounds and at the end no dart comes up
+    this.heldT = this.phase === 'collect' || this.phase === 'over' ? Math.min(this.heldT + dt, 0.72) : this.heldT + dt;
     this.msg = tickMsg(this.msg, dt, 1.1);
     if (this.lit && (this.lit.t += dt) > 0.6) this.lit = null;
     switch (this.phase) {
       case 'aim': {
-        if (this.auto && this.armT > READY + 0.2) {
+        if (this.auto && this.heldT > READY + 0.2) {
           const [ax, ay] = this.cross();
-          if (Math.hypot(ax - this.autoGoal[0], ay - this.autoGoal[1]) < 5 || this.armT > 5) this.onClick();
+          if (Math.hypot(ax - this.autoGoal[0], ay - this.autoGoal[1]) < 5 || this.heldT > 5) this.onClick();
         }
         break;
       }
       case 'throw': {
-        if (!this.fly && this.t >= RELEASE) {                      // fingers open: the dart leaves from where the hand is
-          // a hand is never perfectly still
+        if (!this.fly && this.t >= RELEASE) {                      // it leaves from where it was held, never perfectly true
           this.fly = { x: this.lock[0] + rand(-1.4, 1.4), y: this.lock[1] + rand(-1.4, 1.4), from: this.grip(RELEASE), lean: rand(-1, 1), at: 0 };
           sfx.dartThrow();
         }
@@ -248,10 +247,10 @@ class Darts implements Game {
   }
 
   // ---- drawing ---------------------------------------------------------------
-  /** Where the pinched fingers are, t seconds into a throw. */
+  /** Where the dart in hand is held, t seconds into a throw. */
   private grip(t: number): V3 {
     const [ax, ay] = this.phase === 'aim' ? this.cross() : this.lock;
-    // the hand follows the aim a little, and is never quite still
+    // it follows the aim a little, and is never quite still
     const at: V3 = [REST[0] + ax * 0.07 + Math.sin(this.now * 1.7) * 0.4, REST[1] + ay * 0.07 + Math.sin(this.now * 1.3) * 0.5, REST[2]];
     const KEYS: [number, V3][] = [
       [0, [0, 0, 0]], [DRAW, [3, -4, -22]], [RELEASE, [-5, -7, 34]], [RELEASE + 0.09, [-9, 6, 56]],
@@ -275,13 +274,9 @@ class Darts implements Game {
       const p0 = p(k), p1 = p(k + 0.02);
       dart3(p0, [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]]);
     }
-    const g = this.grip(this.armT), [ax, ay] = this.phase === 'aim' ? this.cross() : this.lock;
-    const holding = this.armT < RELEASE || (this.armT > 0.68 && this.dart < DARTS && this.phase === 'aim');
-    const open = holding ? 0 : clamp((this.armT - RELEASE + 0.02) / 0.07, 0, 1);
-    if (g[1] < REST[1] + 74) {
-      if (holding) { const dir: V3 = [ax - g[0], ay - g[1] - 8, 330 - g[2]], l = Math.hypot(...dir); dart3([g[0] + dir[0] / l * 24, g[1] + dir[1] / l * 24, g[2] + dir[2] / l * 24], dir); }
-      arm(g, open);
-    }
+    const g = this.grip(this.heldT), [ax, ay] = this.phase === 'aim' ? this.cross() : this.lock;
+    const holding = this.heldT < RELEASE || (this.heldT > 0.68 && this.dart < DARTS && this.phase === 'aim');
+    if (holding) { const dir: V3 = [ax - g[0], ay - g[1] - 8, 330 - g[2]], l = Math.hypot(...dir); dart3([g[0] + dir[0] / l * 24, g[1] + dir[1] / l * 24, g[2] + dir[2] / l * 24], dir); }
     flush(ctx);
   }
 
@@ -318,7 +313,7 @@ class Darts implements Game {
     drawText(ctx, `${this.score}`, HX(), CY + 92, '#f4f1e8', { scale: 2, center: true, outline: '#14201c' });
     this.models(ctx);
 
-    if (this.phase === 'aim' && this.armT >= READY - 0.15) {
+    if (this.phase === 'aim' && this.heldT >= READY - 0.15) {
       const [ax, ay] = this.cross(), X = Math.round(CX + ax), Y = Math.round(CY + ay), hot = scoreAt(ax, ay).mult >= 3;
       const arms = (col: string, a: number, b: number, w: number) => {
         ctx.fillStyle = col;

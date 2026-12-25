@@ -37,7 +37,7 @@ const CLIPS = {
   vball: 3, vpass: 3, jump: 2, catch: 2, putt: 3, cup: 2, dart: 3, 'dart-wall': 2, rim: 3, net: 2, wicket: 1, pitch: 3, step: 4,
   // wood, stone, glass, clay, water, bodies
   tock: 3, top: 3, 'top-spin': 1, pins: 2, pin: 3, roll: 1, thud: 3, tackle: 2, stone: 3, 'stones-fall': 1,
-  marble: 3, pot: 1, flutter: 2, snip: 2, splash: 2, 'splash-big': 1, oar: 3,
+  marble: 3, marbles: 2, flick: 2, pot: 1, flutter: 2, snip: 2, splash: 2, 'splash-big': 1, oar: 3,
   // people and music
   roar: 2, hurray: 2, clap: 2, applause: 2, groan: 2, boo: 2, whistle: 1, drum: 2, 'dhol-win': 1, 'dhol-lose': 1, win: 1, lose: 1,
 };
@@ -405,8 +405,12 @@ export const sfx = {
   tap(v = 1) { if (play('putt', 0.3 * v)) return; tone(900, 700, 0.03, { type: 'triangle', g: 0.08 }); noise(0.015, { f: 2500, g: 0.05 }); },
   /** Bodies hitting the mat in a tackle. */
   tackle() { if (!play('tackle', 0.6)) this.thud(); },
+  /** A finger flicking a marble off the ground. */
+  flick(v = 1) { if (!play('flick', 0.25 + 0.25 * v)) this.tap(); },
+  /** A won marble dropped in with the others in your hand. */
+  marbles() { if (!play('marbles', 0.3)) this.clack(); },
   /** Glass marble on glass marble, v = 0..1. */
-  marble(v = 1) { if (!play('marble', 0.12 + 0.3 * v, { vary: 0.08, gap: 0.03 })) this.clack(); },
+  marble(v = 1) { if (!play('marble', 0.1 + 0.26 * v, { vary: 0.08, gap: 0.03 })) this.clack(); },
   /** A clay pot smashing. */
   pot() { if (!play('pot', 0.75)) this.pins(0.5); },
   /** Kite paper rattling in the wind. */
