@@ -1,7 +1,7 @@
 import { W, H, lerp } from '../../engine/iso';
 
 /**
- * The thrower's arm and the darts, as small 3D models drawn into a depth buffer and lit in a few
+ * The darts, as small 3D models drawn into a depth buffer and lit in a few
  * flat tones, so they stay pixel art but move and shrink with distance properly.
  * Space: x right, y down, z away from your eye, which is level with the bull. The board is at z = 330,
  * where one unit is one pixel.
@@ -10,11 +10,9 @@ export type V3 = [number, number, number];
 export const CX = 240, CY = 104, R = 60;                       // the board's centre and scoring radius, in pixels
 export const T_IN = 33, T_OUT = 37.5, D_IN = 55, BULL = 2.8, OUTER = 6.4;
 const DEEP = 330;
-/** Where the pinched fingers wait while you aim. */
+/** Where the next dart waits while you aim. */
 export const REST: V3 = [25, 52, 134];
 
-const SKIN = [0xf6cfa4, 0xe6b186, 0xcb8f66, 0x9c6547], NAIL = [0xffe6cf, 0xf6cdb0, 0xdca688, 0xb07a5c];
-const SHIRT = [0x5a93d6, 0x3f74b8, 0x2f5a94, 0x20406c], CUFF = [0x7fb0e6, 0x5a8fce, 0x3f74b8, 0x2f5a94];
 const STEEL = [0xf4f4ee, 0xc4c4bc, 0x8e8e88, 0x5c5c5a], BRASS = [0xf6dc8c, 0xd8b04e, 0xa67f30, 0x6e5220], SHAFT = [0x4a4a50, 0x34343a, 0x242428, 0x18181c];
 const RED = [0xf0604e, 0xd9463a, 0xa9302a, 0x7c201e], YEL = [0xffe27a, 0xf2c230, 0xc09420, 0x8a6814];
 const LINE = 0x1d1412;
@@ -65,32 +63,11 @@ export function dart3(tip: V3, dir: V3) {
   limb(at(23), at(34), 0.6, 0.6, SHAFT, false);
   const step = 0.35 * tip[2] / DEEP + 0.05;
   for (const [cu, cv, pal, tone] of [[0.71, 0.71, RED, 2], [-0.71, 0.71, RED, 1], [0.71, -0.71, YEL, 1], [-0.71, -0.71, YEL, 0]] as [number, number, number[], number][])
-    for (let k = 30; k <= 42; k += Math.max(step, 0.4)) {
+    for (let k = 30; k <= 42; k += Math.max(step, 0.2)) {
       const w = k < 34 ? (k - 30) * 1.05 : k > 40 ? 4.2 - (k - 40) * 0.7 : 4.2;    // swept front, square back
       for (let m = 0; m <= w; m += Math.max(step, 0.15)) { const p = at(k, cu * m, cv * m), s = DEEP / p[2]; put(Math.round(CX + p[0] * s), Math.round(CY + p[1] * s), p[2], pal[m > w - 0.6 ? Math.min(3, tone + 1) : tone]); }
     }
   id = me;
-}
-
-/** Your right arm, thumb and fingers round the grip point g. open 0 = pinching a dart, 1 = just let go. */
-export function arm(g: V3, open: number) {
-  const o = (x: number, y: number, z: number, ox = 0, oy = 0, oz = 0): V3 => [g[0] + x + ox * open, g[1] + y + oy * open, g[2] + z + oz * open];
-  // the wrist is below and behind the grip; the elbow hangs off the bottom of the view
-  const wrist = o(10, 25, -9, 0, -3, 2), elbow: V3 = [g[0] * 0.35 + 62, 128 + (g[1] - REST[1]) * 0.8, 92 + (g[2] - REST[2]) * 0.45];
-  const on = (u: number): V3 => [lerp(wrist[0], elbow[0], u), lerp(wrist[1], elbow[1], u), lerp(wrist[2], elbow[2], u)];
-  limb(on(0), on(0.5), 6.2, 9, SKIN); const skin = id;
-  limb(on(0.4), on(1), 10.5, 13, SHIRT); limb(on(0.37), on(0.42), 10.9, 11.1, CUFF);
-  // back of the hand
-  const save = id; id = skin;
-  limb(wrist, o(11, 7, 0, 0, -2, 2), 6.2, 6.6, SKIN, false); limb(o(11, 21, -6), o(16, 10, 1), 6, 5.4, SKIN, false); limb(o(7, 20, -7), o(3, 14, -2), 5, 4.4, SKIN, false);
-  id = save;
-  const finger = (a: V3, b: V3, c: V3, r: number) => { limb(a, b, r, r * 0.94, SKIN); limb(b, c, r * 0.94, r * 0.8, SKIN, false); };
-  finger(o(19, 10, 3), o(21, 3, 11, 1, -5, 4), o(15, 6, 15, 5, -10, 10), 2.9);          // little finger, curled
-  finger(o(16, 6, 4), o(18, -3, 12, 0, -5, 5), o(10, 1, 16, 6, -14, 11), 3.2);          // ring
-  finger(o(12, 3, 4), o(12, -7, 11, 0, -4, 6), o(3, -1, 13, 5, -15, 13), 3.4);          // middle, on the front of the barrel
-  finger(o(8, 3, 2), o(7, -8, 5, 0, -4, 6), o(1.5, -2.4, 6, 3, -15, 13), 3.4);          // index, over the top
-  finger(o(2, 14, -3), o(-5, 8, 0, -3, -1, 3), o(-1.6, 1.8, 4, -7, -5, 8), 3.7);        // thumb, underneath
-  limb(o(-2.6, 3.2, 1.6, -7, -5, 8), o(-1.8, 1.4, 2.6, -7, -5, 8), 2.1, 1.8, NAIL, false);
 }
 
 /** Put everything drawn since clear() on the picture, with a dark line round it and between fingers. */

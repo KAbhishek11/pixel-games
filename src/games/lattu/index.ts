@@ -13,7 +13,7 @@ import { shade } from '../cricket/venue';
  * the string whips it up and sends it at the nearest rival. Knock the other
  * tops out of the circle (2 points) or outlast them (1). Lose three of yours
  * and it is over; there are eight rounds.
- * The camera is close, so the children are drawn large here, not as puppets.
+ * Nobody is drawn, only the tops and your string.
  * World x runs down-right, y down-left, z up; the circle is round the origin.
  */
 type Ctx = CanvasRenderingContext2D;
@@ -21,9 +21,10 @@ type XY = [number, number];
 const CAM = { ax: 1, ay: -1, bx: 0.5, by: 0.5, ox: 250, oy: 222 };
 const R = 62, SIZE = 8.5;                          // the circle, and how close two tops are when they touch
 const ROUNDS = 8, TOPS = 3, GOOD_SCORE = 15;
-const FROM: XY = [36, 136];                        // where you stand, at the near left
+const FROM: XY = [36, 136];                        // where you throw from, at the near left
 const RANGE = Math.hypot(...FROM), AIM = 0.4;      // half the sweep of the aim, in radians
 const NEAR = RANGE - R - 14, FAR = RANGE + R + 14;
+const HELD = 9;                                    // how high the top hangs before you throw it
 const CLOCK = 9;                                   // seconds to throw before it goes by itself
 const LIFE = 8;                                    // seconds your top spins if you leave it alone
 
@@ -32,7 +33,7 @@ interface Scene { bg: HTMLCanvasElement }
 let cached: Scene | null = null;
 function buildScene(): Scene {
   if (cached) return cached;
-  // a round of trodden earth, with a spur of grass at the near left where you stand
+  // a round of trodden earth, with a spur of grass at the near left to throw from
   const yard = slab(104, 104, 0.8, 3.4);
   const bg = paintIsland((x, y, px, py) => Math.min(yard(x, y, px, py), Math.hypot(x - FROM[0] + 6, y - FROM[1] + 14) / 44 + (vnoise(px * 0.09, py * 0.09, 5) - 0.5) * 0.12), (x, y, px, py) => {
     const r = Math.hypot(x, y) + (vnoise(px * 0.05, py * 0.09, 5) - 0.5) * 12, h = hash(px, py, 6), n = vnoise(px * 0.05, py * 0.09, 9);
@@ -46,36 +47,9 @@ function buildScene(): Scene {
   return (cached = { bg });
 }
 
-// ---- the children, squatting round the far side ----
-interface Kid { x: number; y: number; shirt: string; pants: string; skin: string; girl: boolean; col: [string, string] }
-const KIDS: Kid[] = [
-  { x: -76, y: 16, shirt: '#e8a013', pants: '#34466e', skin: '#c98f62', girl: false, col: ['#2a9d6f', '#f4e6b0'] },
-  { x: -67, y: -37, shirt: '#d6336c', pants: '#6b3fa0', skin: '#a8724a', girl: true, col: ['#8a4fb8', '#ffd34d'] },
-  { x: -38, y: -66, shirt: '#2a9d8f', pants: '#6a4a2f', skin: '#e0ac7e', girl: false, col: ['#e07a1f', '#fff2d0'] },
-  { x: 12, y: -72, shirt: '#f4f1e8', pants: '#3a3a44', skin: '#8a5a3a', girl: false, col: ['#3a3f4a', '#f59ac0'] },
-];
-const MY_COL: [string, string] = ['#d9362a', '#ffe08a'];
-const HAIR = '#241a15';
-function drawKid(c: Ctx, k: Kid, X: number, Y: number, up: number, sad: boolean, f: 1 | -1) {
-  const r = (x: number, y: number, w: number, h: number, col: string) => { c.fillStyle = col; c.fillRect(f > 0 ? X + x : X - x - w + 1, Y + y, w, h); };
-  const dark = shade(k.shirt, 0.8), sk = shade(k.skin, 0.82), leg = shade(k.pants, 0.82);
-  c.fillStyle = 'rgba(40,26,12,0.28)'; c.fillRect(X - 14, Y - 1, 29, 4); c.fillRect(X - 11, Y + 3, 23, 1);
-  const hop = Math.round(up * 5); Y -= hop;
-  r(-8, -29, 16, 20, k.shirt); r(-8, -29, 4, 20, dark); r(-9, -27, 1, 14, dark); r(8, -27, 1, 14, k.shirt);   // back and belly
-  r(-10, -12, 9, 7, k.pants); r(2, -12, 9, 7, k.pants); r(-10, -7, 9, 2, leg); r(2, -7, 9, 2, leg);            // thighs, knees up
-  r(-10, -6, 5, 6, k.skin); r(6, -6, 5, 6, k.skin); r(-10, -6, 1, 6, sk); r(6, -6, 1, 6, sk);
-  r(-11, -1, 7, 2, '#3a2a20'); r(6, -1, 7, 2, '#3a2a20');
-  if (up > 0) { r(-13, -44, 4, 18, k.skin); r(10, -44, 4, 18, k.skin); r(-13, -30, 5, 5, dark); r(9, -30, 5, 5, k.shirt); }
-  else { r(-12, -27, 4, 8, dark); r(9, -27, 4, 8, k.shirt); r(-12, -19, 4, 8, sk); r(9, -19, 4, 8, k.skin); r(-10, -13, 6, 3, sk); r(5, -13, 6, 3, k.skin); }
-  r(-2, -31, 5, 3, sk);                                                                                          // neck and head
-  r(-6, -43, 13, 11, k.skin); r(-5, -32, 11, 1, k.skin); r(-6, -43, 2, 10, sk); r(-7, -39, 1, 3, sk); r(7, -39, 1, 3, k.skin);
-  r(-5, -47, 11, 2, HAIR); r(-6, -45, 13, 4, HAIR); r(-6, -42, 2, 3, HAIR); r(6, -42, 1, 2, HAIR);
-  if (k.girl) { r(-9, -42, 3, 13, HAIR); r(8, -42, 3, 13, HAIR); r(-9, -30, 3, 2, '#ffd34d'); r(8, -30, 3, 2, '#ffd34d'); r(0, -40, 1, 1, '#c2185b'); }
-  r(-3, -38, 2, 2, HAIR); r(3, -38, 2, 2, HAIR);
-  if (sad) r(-1, -34, 4, 1, '#7a3a2a'); else { r(-1, -35, 4, 1, '#7a3a2a'); r(0, -34, 2, 1, up > 0 ? '#7a3a2a' : sk); }
-}
-
 // ---- a top: turned wood, a nail to spin on, grooves below for the string ----
+const RIVALS: [string, string][] = [['#2a9d6f', '#f4e6b0'], ['#8a4fb8', '#ffd34d'], ['#e07a1f', '#fff2d0'], ['#3a3f4a', '#f59ac0']];
+const MY_COL: [string, string] = ['#d9362a', '#ffe08a'];
 const WIDE = [1, 1, 3, 5, 7, 9, 11, 11, 11, 9, 7, 3, 3];
 function drawTop(c: Ctx, X: number, Y: number, [a, b]: [string, string], phase: number, tilt: number, dir: number, fallen = false) {
   WIDE.forEach((w, i) => {
@@ -129,7 +103,7 @@ class Lattu implements Game {
     const n = Math.min(4, 1 + Math.ceil(this.round / 2)), a0 = rand(0, 6.28);
     this.them = Array.from({ length: n }, (_, i) => {
       const a = a0 + i / n * 6.28 + rand(-0.3, 0.3), r = n === 1 ? rand(8, 26) : rand(20, 38);
-      return this.top(Math.cos(a) * r, Math.sin(a) * r, KIDS[i].col, 9 + this.round * 0.9 + rand(-1, 2), Math.floor(this.round / 3));
+      return this.top(Math.cos(a) * r, Math.sin(a) * r, RIVALS[i], 9 + this.round * 0.9 + rand(-1, 2), Math.floor(this.round / 3));
     });
     this.autoTo = [this.them[0].x + rand(-9, 9), this.them[0].y + rand(-9, 9)];
   }
@@ -145,6 +119,12 @@ class Lattu implements Game {
     return [FROM[0] + Math.cos(a) * d, FROM[1] + Math.sin(a) * d];
   }
 
+  /** Where your top waits: it swings with the aim, then draws back the further you mean to throw. */
+  private held(): XY {
+    const range = this.phase === 'range', back = range ? 4 + (this.reach() - NEAR) / (FAR - NEAR) * 14 : 4;
+    return this.spot(range ? this.ang : this.angle(), -back);
+  }
+
   onClick() {
     if (this.phase === 'over') {
       if (this.t > 0.8) { sfx.blip(); this.round = 0; this.left = TOPS; this.score = 0; this.newBest = false; this.newRound(); }
@@ -152,7 +132,7 @@ class Lattu implements Game {
     }
     if (this.phase === 'aim' && this.t > 0.25) { this.ang = this.angle(); this.phase = 'range'; this.t = 0; sfx.blip(); }
     else if (this.phase === 'range' && this.t > 0.2) {
-      this.to = this.spot(this.ang, this.reach()); this.from = [FROM[0] - 6, FROM[1] - 18];
+      this.to = this.spot(this.ang, this.reach()); this.from = this.held();
       this.phase = 'fly'; this.t = 0; this.me = this.top(...this.from, MY_COL, LIFE, 0);
       sfx.toss();
     } else if (this.phase === 'spin' && this.me && !this.me.gone) this.whip();
@@ -251,7 +231,7 @@ class Lattu implements Game {
       if (this.clock < 0) this.onClick();
     } else if (this.phase === 'fly' && m) {
       const u = Math.min(1, this.t / 0.55);
-      m.x = lerp(this.from[0], this.to[0], u); m.y = lerp(this.from[1], this.to[1], u); m.z = lerp(40, 0, u) + Math.sin(u * Math.PI) * 18;
+      m.x = lerp(this.from[0], this.to[0], u); m.y = lerp(this.from[1], this.to[1], u); m.z = lerp(HELD, 0, u) + Math.sin(u * Math.PI) * 30;
       m.ph += dt * 34;
       if (u >= 1) this.land();
     } else if (live && m) {
@@ -296,27 +276,26 @@ class Lattu implements Game {
     ctx.fillStyle = '#3a2a1c'; ctx.fillRect(X - 6, y, w, 4);
     ctx.fillStyle = o.spin < 0.3 ? '#ff6a4a' : mine ? '#ffe23a' : '#e9dcc0'; ctx.fillRect(X - 5, y + 1, n, 2);
   }
-  /** You, from behind: arm back with the top, then the string left in your hand. */
+  /** Your top waiting, wound in its string; after the throw the string, which lashes out when you whip. */
   private thrower(ctx: Ctx) {
-    const X = SX(...FROM) - 4, Y = SY(...FROM) + 6, fly = this.phase === 'fly' ? clamp(this.t / 0.2, 0, 1) : this.phase === 'aim' || this.phase === 'range' ? 0 : 1;
-    const r = (x: number, y: number, w: number, h: number, col: string) => { ctx.fillStyle = col; ctx.fillRect(X + x, Y + y, w, h); };
-    const skin = '#9a633f', dark = '#7a4b2e', shirt = '#3a7bd5', sh = '#2c62ae';
-    r(-12, 0, 26, 3, 'rgba(40,26,12,0.28)');
-    r(-8, -20, 6, 19, skin); r(3, -20, 6, 19, skin); r(-8, -20, 2, 19, dark); r(3, -20, 2, 19, dark); r(-9, -2, 7, 3, '#3a2a20'); r(3, -2, 7, 3, '#3a2a20');
-    r(-9, -30, 18, 13, '#6a4a2f'); r(-1, -20, 3, 4, '#543a25'); r(-9, -19, 8, 1, '#543a25');
-    r(-9, -52, 18, 23, shirt); r(-9, -52, 4, 23, sh); r(-10, -50, 1, 14, sh); r(9, -50, 1, 14, shirt);
-    r(-13, -50, 4, 10, sh); r(-13, -40, 4, 11, dark);
-    r(-2, -55, 5, 3, dark); r(-6, -67, 13, 12, HAIR); r(-5, -69, 11, 2, HAIR); r(-7, -62, 1, 4, dark); r(7, -62, 1, 4, skin); r(-4, -55, 9, 1, '#3a2a22');
-    // the throwing arm
-    const kick = this.jerk < 0.25 ? Math.sin(this.jerk / 0.25 * Math.PI) : 0, a = lerp(2.75, 1.15, fly) + kick * 0.9 + (fly ? 0 : Math.sin(this.now * 3) * 0.06);
-    const hx = X + 10 + Math.sin(a) * 20, hy = Y - 48 + Math.cos(a) * 20;
-    for (let i = 0; i <= 20; i++) { const u = i / 20; ctx.fillStyle = '#4a2c1a'; ctx.fillRect(Math.round(lerp(X + 8, hx, u)) - 2, Math.round(lerp(Y - 49, hy, u)) - 2, 6, 6); }
-    for (let i = 0; i <= 20; i++) { const u = i / 20; ctx.fillStyle = u < 0.4 ? shirt : skin; ctx.fillRect(Math.round(lerp(X + 8, hx, u)) - 1, Math.round(lerp(Y - 49, hy, u)) - 1, 4, 4); }
-    if (!fly) { drawTop(ctx, Math.round(hx) + 1, Math.round(hy) + 1, MY_COL, 2, 0, 0); ctx.fillStyle = '#f7f3ea'; for (let i = 0; i < 4; i++) ctx.fillRect(Math.round(hx) - 1 - (i >> 1), Math.round(hy) - 2 - i, 5 + (i >> 1) * 2, i % 2 ? 0 : 1); return; }
-    // string: out to the top as it leaves, or as you whip it; otherwise hanging
-    const m = this.me, out = this.phase === 'fly' ? 1 - this.t / 0.55 : kick, end: XY = m && out > 0 ? [lerp(hx, SX(this.phase === 'fly' ? m.x : this.jerkAt[0], this.phase === 'fly' ? m.y : this.jerkAt[1]), Math.min(1, out * 1.6)), lerp(hy + 14, SY(this.phase === 'fly' ? m.x : this.jerkAt[0], this.phase === 'fly' ? m.y : this.jerkAt[1], this.phase === 'fly' ? m.z : 0) - 5, Math.min(1, out * 1.6))] : [hx + 3, hy + 16];
-    const n = Math.ceil(Math.max(Math.abs(end[0] - hx), Math.abs(end[1] - hy), 1));
-    for (let i = 0; i <= n; i++) { const u = i / n; ctx.fillStyle = '#fffaf0'; ctx.fillRect(Math.round(lerp(hx, end[0], u)) + 1, Math.round(lerp(hy, end[1], u) + Math.sin(u * Math.PI) * 5), 1, 1); }
+    if (this.phase === 'aim' || this.phase === 'range') {
+      const [x, y] = this.held(), X = SX(x, y), G = SY(x, y), Y = G - HELD - Math.round(Math.sin(this.now * 3));
+      ctx.fillStyle = 'rgba(40,26,12,0.3)'; ctx.fillRect(X - 4, G, 10, 2); ctx.fillRect(X - 2, G + 2, 7, 1);
+      drawTop(ctx, X, Y, MY_COL, 2, 0, 0);
+      ctx.fillStyle = '#fffaf0'; ctx.fillRect(X - 1, Y - 3, 3, 1); ctx.fillRect(X - 3, Y - 5, 7, 1);     // the string in its grooves
+      return;
+    }
+    const X = SX(...FROM), Y = SY(...FROM), m = this.me, fly = this.phase === 'fly';
+    const out = fly ? 1 - this.t / 0.55 : this.jerk < 0.25 ? Math.sin(this.jerk / 0.25 * Math.PI) : 0;
+    for (const [c, g] of [['rgba(40,26,12,0.35)', 1], ['#fffaf0', 0]] as [string, number][]) {           // lying in a loose coil
+      ctx.fillStyle = c;
+      for (let i = 0; i < 70; i++) { const q = i / 70 * 12.57, w = 5 + i / 14; ctx.fillRect(Math.round(X + Math.cos(q) * w), Math.round(Y + Math.sin(q) * w * 0.5) + g, 1, 1); }
+    }
+    if (!m || out <= 0) return;
+    const [tx, ty, tz] = fly ? [m.x, m.y, m.z] : [...this.jerkAt, 0], u1 = Math.min(1, out * 1.6);
+    const ex = lerp(X, SX(tx, ty), u1), ey = lerp(Y, SY(tx, ty, tz) - 5, u1), n = Math.ceil(Math.max(Math.abs(ex - X), Math.abs(ey - Y), 1));
+    ctx.fillStyle = '#fffaf0';
+    for (let i = 0; i <= n; i++) { const u = i / n; ctx.fillRect(Math.round(lerp(X, ex, u)), Math.round(lerp(Y, ey, u) - Math.sin(u * Math.PI) * 6), 1, 1); }
   }
   private aimMarks(ctx: Ctx) {
     if (this.phase !== 'aim' && this.phase !== 'range') return;
@@ -347,11 +326,6 @@ class Lattu implements Game {
 
   draw(ctx: Ctx) {
     ctx.drawImage(this.s.bg, 0, 0);
-    const done = this.phase === 'done' || this.phase === 'over', n = this.them.length;
-    KIDS.map((k, i) => ({ k, i })).sort((p, q) => depth(p.k.x, p.k.y) - depth(q.k.x, q.k.y)).forEach(({ k, i }) => {
-      const o = this.them[i], happy = done && !this.won && i < n;
-      drawKid(ctx, k, SX(k.x, k.y), SY(k.x, k.y), happy ? Math.abs(Math.sin(this.now * 7 + i)) + 0.01 : 0, i < n && !!o.gone, k.x < k.y ? 1 : -1);
-    });
     this.aimMarks(ctx);
     const list = this.them.map((o) => ({ o, mine: false }));
     if (this.me) list.push({ o: this.me, mine: true });

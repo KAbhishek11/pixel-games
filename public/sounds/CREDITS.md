@@ -13,7 +13,6 @@ and a hand clap, not a recorded football.
 | [Applause i.ogg](https://commons.wikimedia.org/wiki/File:Applause_i.ogg) | thore | Public domain |
 | [Assorted gravel rock and stones.ogg](https://commons.wikimedia.org/wiki/File:Assorted_gravel_rock_and_stones.ogg) | stephan | Public domain |
 | [Bathtub water splashes.ogg](https://commons.wikimedia.org/wiki/File:Bathtub_water_splashes.ogg) | gradha | Public domain |
-| [Binging glass.ogg](https://commons.wikimedia.org/wiki/File:Binging_glass.ogg) | hugh | Public domain |
 | [Chiming pottery 02.ogg](https://commons.wikimedia.org/wiki/File:Chiming_pottery_02.ogg) | stephan | Public domain |
 | [Clonk debris falling off table.ogg](https://commons.wikimedia.org/wiki/File:Clonk_debris_falling_off_table.ogg) | stephan | Public domain |
 | [Dull thud.ogg](https://commons.wikimedia.org/wiki/File:Dull_thud.ogg) | gregoryweir | Public domain |
@@ -70,6 +69,9 @@ and a hand clap, not a recorded football.
 | [Hockey_ball_hit_with_hockey_stick_1](https://freesound.org/people/TheGreenEyedGhost/sounds/707784/), Freesound 707784 (preview file) | TheGreenEyedGhost | CC0 1.0 |
 | [Clacking](https://freesound.org/people/SketchComPod/sounds/277585/), Freesound 277585 (preview file) | SketchComPod | CC0 1.0 |
 | [Hockey](https://freesound.org/people/_Evile/sounds/854357/), Freesound 854357 (preview file) | _Evile | CC0 1.0 |
+| [Marbles_Hitting each other.wav](https://freesound.org/people/KaleidacousticsAudio/sounds/628997/), Freesound 628997 (preview file) | KaleidacousticsAudio | CC0 1.0 |
+| [FX_MARBLES_IN_HAND_MOVING.wav](https://freesound.org/people/Olichite/sounds/238889/), Freesound 238889 (preview file) | Olichite | CC0 1.0 |
+| [Marble hitting marble.wav](https://freesound.org/people/Scottrex05/sounds/593486/), Freesound 593486 (preview file) | Scottrex05 | CC0 1.0 |
 | [Versilian Community Sample Library (VCSL)](https://github.com/sgossner/VCSL) | Versilian Studios LLC | CC0 1.0 |
 | [Sonic Pi samples](https://github.com/sonic-pi-net/sonic-pi/tree/dev/etc/samples): `tabla_*` | dio_333, from freesound.org | CC0 1.0 |
 
@@ -102,6 +104,8 @@ and a hand clap, not a recorded football.
 | dhol-win-1.m4a | drum flourish, won | tabla_ghe2 (Sonic Pi); tabla_ghe4 (Sonic Pi); tabla_ghe8 (Sonic Pi); tabla_na_o (Sonic Pi); tabla_na_s (Sonic Pi); tabla_te1 (Sonic Pi); tabla_te2 (Sonic Pi) |
 | drum-1.m4a | big drum stroke | BDrumNew_hit_v5_rr1_Sum (VCSL); Darbuka_2_hit_vl2_rr1 (VCSL); tabla_ghe4 (Sonic Pi) |
 | drum-2.m4a | big drum stroke | BDrumNew_hit_v3_rr1_Sum (VCSL); Darbuka_3_hit_vl2_rr1 (VCSL); tabla_ghe8 (Sonic Pi) |
+| flick-1.m4a | finger flicking a marble | [Marble hitting marble.wav](https://freesound.org/people/Scottrex05/sounds/593486/) |
+| flick-2.m4a | finger flicking a marble | [Marble hitting marble.wav](https://freesound.org/people/Scottrex05/sounds/593486/) |
 | flutter-1.m4a | kite paper in the wind | [Turning a page](https://commons.wikimedia.org/wiki/File:Turning_a_page.ogg) |
 | flutter-2.m4a | kite paper in the wind | [Plastic bag](https://commons.wikimedia.org/wiki/File:Plastic_bag.ogg) |
 | groan-1.m4a | crowd sighing at a small miss | [crowd `oh - - disappointed](https://freesound.org/people/mrrap4food/sounds/619007/); [Millerntor Stadium Crowd Reaction Chance Missed 01](https://freesound.org/people/itmightgetloud/sounds/829452/) |
@@ -114,9 +118,11 @@ and a hand clap, not a recorded football.
 | kick-2.m4a | boot on a football | Cajon_hit2_f_rr2 (VCSL); [Dull thud](https://commons.wikimedia.org/wiki/File:Dull_thud.ogg); SoloClap_vl4 (VCSL) |
 | kick-3.m4a | boot on a football | Cajon_hit2_mp_rr1 (VCSL); [Dull thud](https://commons.wikimedia.org/wiki/File:Dull_thud.ogg); SoloClap_vl4 (VCSL) |
 | lose-1.m4a | loss phrase (marimba) | Marimba_hit_Outrigger_C4_med_01 (VCSL); Marimba_hit_Outrigger_G4_med_01 (VCSL) |
-| marble-1.m4a | glass marbles | [Binging glass](https://commons.wikimedia.org/wiki/File:Binging_glass.ogg) |
-| marble-2.m4a | glass marbles | [Binging glass](https://commons.wikimedia.org/wiki/File:Binging_glass.ogg) |
-| marble-3.m4a | glass marbles | [Binging glass](https://commons.wikimedia.org/wiki/File:Binging_glass.ogg) |
+| marble-1.m4a | glass marbles | [Marbles_Hitting each other.wav](https://freesound.org/people/KaleidacousticsAudio/sounds/628997/); [FX_MARBLES_IN_HAND_MOVING.wav](https://freesound.org/people/Olichite/sounds/238889/) |
+| marble-2.m4a | glass marbles | [Marbles_Hitting each other.wav](https://freesound.org/people/KaleidacousticsAudio/sounds/628997/); [FX_MARBLES_IN_HAND_MOVING.wav](https://freesound.org/people/Olichite/sounds/238889/) |
+| marble-3.m4a | glass marbles | [Marbles_Hitting each other.wav](https://freesound.org/people/KaleidacousticsAudio/sounds/628997/); [FX_MARBLES_IN_HAND_MOVING.wav](https://freesound.org/people/Olichite/sounds/238889/) |
+| marbles-1.m4a | won marbles dropped in the hand | [Marbles_Hitting each other.wav](https://freesound.org/people/KaleidacousticsAudio/sounds/628997/); [FX_MARBLES_IN_HAND_MOVING.wav](https://freesound.org/people/Olichite/sounds/238889/) |
+| marbles-2.m4a | won marbles dropped in the hand | [Marbles_Hitting each other.wav](https://freesound.org/people/KaleidacousticsAudio/sounds/628997/); [FX_MARBLES_IN_HAND_MOVING.wav](https://freesound.org/people/Olichite/sounds/238889/) |
 | net-1.m4a | basketball net | [Basketball Net Swish Sound.wav](https://freesound.org/people/Hann90/sounds/518048/) |
 | net-2.m4a | basketball net | [Basketball Net Swish Sound.wav](https://freesound.org/people/Hann90/sounds/518048/) |
 | oar-1.m4a | oars pulling | [Bathtub water splashes](https://commons.wikimedia.org/wiki/File:Bathtub_water_splashes.ogg); LogDrumLo_MedM_v2_rr1_Sum (VCSL) |
