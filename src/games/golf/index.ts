@@ -116,7 +116,7 @@ class Golf implements Game {
     this.cards.push(n); this.total += n;
     const name = n === 1 ? 'HOLE IN ONE!' : d <= -1 ? 'BIRDIE!' : d === 0 ? 'PAR' : d === 1 ? 'BOGEY' : n >= MAX_STROKES ? 'PICKED UP' : `+${d}`;
     this.flash(name, d < 0 ? '#ffe66b' : '#ffffff', this.H.h[0], this.H.h[1], d < 0 ? 2 : 1);
-    if (d < 0) sfx.cheer(n === 1);
+    if (n === 1) sfx.cheer(true); else if (d < 0) sfx.clap();
     this.phase = 'holed'; this.t = 0;
   }
 
@@ -146,7 +146,7 @@ class Golf implements Game {
             const nx = (b.x - hx) / dc, ny = (b.y - hy) / dc, dot = b.vx * nx + b.vy * ny;
             b.vx = (b.vx - 1.4 * dot * nx) * 0.7; b.vy = (b.vy - 1.4 * dot * ny) * 0.7;
             b.x = hx + nx * (CUP + 0.1); b.y = hy + ny * (CUP + 0.1);
-            sfx.rim(); this.flash('LIPPED OUT', '#ffffff', hx, hy, 1);
+            sfx.tap(); this.flash('LIPPED OUT', '#ffffff', hx, hy, 1);
           }
           if (!inside(b.x, b.y)) {                                   // rolled off the island
             b.vx = b.vy = 0; this.strokes++;

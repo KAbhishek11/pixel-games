@@ -174,8 +174,8 @@ class Badminton implements Game {
     const n = this.rally;
     if (n > this.best) { this.best = n; localStorage.setItem('pg.badminton.best', String(n)); }
     if (why) this.say(why, '#ffffff');
-    if (who === 0) { sfx.jingle(true); for (const f of this.fans) f.hop = 1 + Math.random() * 0.3; this.me.hop = 1; }
-    else { sfx.jingle(false); this.cpu.hop = 1; }
+    if (who === 0) { sfx.clap(); for (const f of this.fans) f.hop = 1 + Math.random() * 0.3; this.me.hop = 1; }
+    else { sfx.groan(); this.cpu.hop = 1; }
     this.server = who === 0 ? 'me' : 'cpu';
   }
 

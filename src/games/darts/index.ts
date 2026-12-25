@@ -172,7 +172,7 @@ class Darts implements Game {
           if (s.pts) sfx.dart(); else sfx.thud();
           const col = s.mult >= 3 ? '#ffe66b' : s.pts ? '#ffffff' : '#b0b0b0';
           this.msg = say(s.call, col, CX + d.x, CY + d.y - 6, s.mult >= 3 ? 2 : 1);
-          if (s.mult >= 3) { sfx.cheer(s.pts >= 50); }
+          if (s.mult >= 3) { if (s.pts >= 50) sfx.cheer(true); else sfx.clap(); }
           if (this.dart >= DARTS) {
             this.phase = 'collect'; this.t = 0; this.rounds.push(this.roundPts);
             if (this.roundPts >= 100) { this.msg = say(this.roundPts === 180 ? 'ONE HUNDRED AND EIGHTY!' : `TON ${this.roundPts}!`, '#ffe66b', CX, CY - 46, 2); sfx.cheer(true); }

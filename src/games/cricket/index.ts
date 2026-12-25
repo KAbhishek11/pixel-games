@@ -267,11 +267,12 @@ export class Cricket implements Game {
     const px = sx(this.batter.home[0], this.batter.home[1]), py = sy(40, -5) - 30;
     if (wicket) {
       this.umpSig = 'out'; this.umpT = 1.4; this.celebT = 1.3; this.cheerT = this.mode === 'bowl' ? 1.3 : 0;
-      sfx.wicket(); if (this.mode === 'bowl') sfx.cheer(true);
+      if (label === 'CAUGHT!') sfx.catch(); else sfx.wicket();
+      if (this.mode === 'bowl') sfx.cheer(true); else sfx.boo();
       this.popup(label ?? 'OUT!', px, py, '#ffd9d0', 2);
     } else if (runs >= 4) {
       this.umpSig = runs === 6 ? 'six' : 'four'; this.umpT = 1.4;
-      if (this.mode === 'bat') this.cheerT = 1.4;
+      if (this.mode === 'bat') { this.cheerT = 1.4; sfx.cheer(runs === 6); } else sfx.groan();
       this.popup(runs === 6 ? 'SIX!' : 'FOUR!', px, py, runs === 6 ? '#ffe28a' : '#fff', 2);
     } else if (label) this.popup(label, px, py, '#fff');
   }

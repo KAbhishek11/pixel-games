@@ -119,7 +119,7 @@ class GilliDanda implements Game {
     this.msg = { text, color, t: 0, x: clamp(sx(x, y), 34, W - 34), y: sy(x, y, z) - 22, big };
   }
   private out(text: string, x: number, y: number) {
-    this.outs++; this.say(text, '#ffffff', x, y, 0, true); sfx.jingle(false);
+    this.outs++; this.say(text, '#ffffff', x, y, 0, true); sfx.groan();
   }
 
   onClick() {
@@ -133,7 +133,7 @@ class GilliDanda implements Game {
       this.pop.at = this.pop.T * (1 + Math.sqrt(1 - SWEET / this.pop.H)) / 2;
       this.phase = 'pop'; this.t = 0; this.swing = 0; this.swung = false;
       this.autoErr = rand(-0.12, 0.12);
-      sfx.hit(0.35);
+      sfx.tock(0.35);
       return;
     }
     if (this.phase !== 'pop' || this.swung || this.t < 0.2) return;
@@ -149,7 +149,7 @@ class GilliDanda implements Game {
     f.T = 0.6 + d / 140; f.H = d * 0.2;
     f.catchable = Math.hypot(f.x1 - this.friend.x, f.y1 - this.friend.y) < 22 * f.T + 3;
     this.phase = 'fly'; this.t = 0;
-    sfx.hit(q === 2 ? 1 : 0.7);
+    sfx.tock(q === 2 ? 1 : 0.7);
     if (q === 2) { this.say('CRACK!', '#ffe66b', this.boy.x, this.boy.y, 14, true); for (const k of this.kids) k.hop = 1 + Math.random() * 0.3; }
   }
 
@@ -198,11 +198,11 @@ class GilliDanda implements Game {
         if (f.catchable && s > 0.75) frPose = { armF: 2.8, armB: -2.8 };
         if (s >= 1) {
           this.t = 0;
-          if (f.catchable) { this.phase = 'caught'; fr.hop = 1.2; g.z = 12; sfx.thud(); this.out('CAUGHT!', fr.x, fr.y); }
+          if (f.catchable) { this.phase = 'caught'; fr.hop = 1.2; g.z = 12; sfx.catch(); this.out('CAUGHT!', fr.x, fr.y); }
           else {
-            this.phase = 'landed'; g.z = 0; sfx.bounce();
+            this.phase = 'landed'; g.z = 0; sfx.tock(0);
             this.last = Math.max(1, Math.round(f.d / DANDA)); this.score += this.last;
-            this.say(`+${this.last}`, '#ffe66b', g.x, g.y, 0, true); sfx.jingle(true);
+            this.say(`+${this.last}`, '#ffe66b', g.x, g.y, 0, true); if (f.d >= 108) sfx.cheer(); else sfx.clap();
           }
         }
         break;

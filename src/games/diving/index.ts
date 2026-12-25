@@ -146,7 +146,7 @@ class Diving implements Game {
     }
     const call = err < 0.04 ? 'RIP ENTRY!' : err < 0.1 ? 'CLEAN' : err < 0.2 ? 'SPLASHY' : err < 0.35 ? 'OUCH' : 'BELLY FLOP!';
     this.msg = say(`${turns} TURNS  ${call}`, err < 0.1 ? '#ffe66b' : '#ffffff', sx(this.x, 0), sy(this.x, 0) - 30, 1);
-    if (err < 0.1) { sfx.cheer(err < 0.04); for (const c of this.crowd) c.hop = 0; }
+    if (err < 0.1) { if (err < 0.04) sfx.cheer(true); else sfx.clap(); for (const c of this.crowd) c.hop = 0; }
   }
 
   update(dt: number) {
