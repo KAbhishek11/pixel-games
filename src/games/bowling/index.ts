@@ -110,8 +110,8 @@ export class Bowling implements Game {
     a.phase = 'sweep'; a.t = 0; a.swept = false;
     const px = sx(HEAD, a.lane.c), py = sy(HEAD, a.lane.c) - 26;
     if (mine) {
-      if (strike) { this.popup('STRIKE!', px, py, '#ffe66b', 2); sfx.jingle(true); this.cheer = 1.6; }
-      else if (spare) { this.popup('SPARE!', px, py, '#3ff0ff', 2); sfx.jingle(true); this.cheer = 1.1; }
+      if (strike) { this.popup('STRIKE!', px, py, '#ffe66b', 2); sfx.cheer(); this.cheer = 1.6; }
+      else if (spare) { this.popup('SPARE!', px, py, '#3ff0ff', 2); sfx.clap(); this.cheer = 1.1; }
       else this.popup(a.gutter && k === 0 ? 'GUTTER' : String(k), px, py, '#fff', k === 0 ? 1 : 2);
     } else if (strike || spare) {
       this.popup(strike ? 'STRIKE' : 'SPARE', px, py + 6, mix(LANE_NEON[LANES.indexOf(a.lane.c)], '#000000', 0.25));

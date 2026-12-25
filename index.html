@@ -38,36 +38,42 @@
         background: #fff; color: #2b2b2b; cursor: default;
         box-shadow: 0 0 0 1px #e3e3df, 0 1px 2px rgba(0, 0, 0, 0.07);
       }
-      /* game picker: a pill that opens a list, so it stays the same size however many games there are */
+      /* game pickers: pills that open a list; the one holding the current game shows its name */
       .pick { position: relative; }
-      .pick[hidden] { display: none; }
-      #menu #game-btn {
+      #menu .pick-btn {
         display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 9px 0 12px;
-        background: #f1f1ee; border-radius: 9px; color: #2b2b2b;
+        background: #f1f1ee; border-radius: 9px; white-space: nowrap;
       }
-      #menu #game-btn::after {
-        content: ''; width: 5px; height: 5px; margin-top: -3px;
+      .pick-btn span { display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; }
+      .pick-btn i { font-style: normal; }
+      .pick-btn b { font-weight: 600; color: #2b2b2b; overflow: hidden; text-overflow: ellipsis; }
+      #menu .pick-btn::after {
+        content: ''; flex: none; width: 5px; height: 5px; margin-top: -3px;
         border-right: 1.5px solid #8a8a8a; border-bottom: 1.5px solid #8a8a8a;
         transform: rotate(45deg); transition: transform 0.12s;
       }
-      #menu #game-btn[aria-expanded="true"] { background: #e9e9e5; }
-      #menu #game-btn[aria-expanded="true"]::after { transform: rotate(225deg); margin-top: 3px; }
-      #game-list {
-        position: absolute; top: 31px; left: 0; min-width: 100%; max-height: min(260px, 70vh); overflow-y: auto;
+      #menu .pick-btn[aria-expanded="true"] { background: #e9e9e5; }
+      #menu .pick-btn[aria-expanded="true"]::after { transform: rotate(225deg); margin-top: 3px; }
+      .pick-list {
+        position: absolute; top: 31px; left: 0; min-width: 100%; max-height: min(620px, calc(100vh - 60px)); overflow-y: auto;
         display: flex; flex-direction: column; gap: 1px; padding: 4px; box-sizing: border-box;
         background: #fff; border-radius: 10px;
         box-shadow: 0 0 0 1px #e3e3df, 0 6px 20px rgba(0, 0, 0, 0.12);
       }
-      #game-list[hidden] { display: none; }
-      #menu #game-list button {
-        display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border-radius: 7px;
+      .pick-list[hidden] { display: none; }
+      /* games that play alike sit together under a small heading */
+      .pick-list div { display: flex; flex-direction: column; gap: 1px; }
+      .pick-list div + div { margin-top: 4px; padding-top: 4px; border-top: 1px solid #efefec; }
+      .pick-list em { padding: 5px 12px 3px 21px; font-style: normal; font-size: 9px; letter-spacing: 0.07em; text-transform: uppercase; color: #8a8a86; white-space: nowrap; }
+      #menu .pick-list button {
+        display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 8px; border-radius: 7px; scroll-margin: 26px 0 4px;
         white-space: nowrap; text-align: left; color: #5c5c5c;
       }
-      #menu #game-list button::before { content: ''; width: 5px; height: 5px; border-radius: 50%; flex: none; }
-      #menu #game-list button[aria-selected="true"] { color: #2b2b2b; }
-      #menu #game-list button[aria-selected="true"]::before { background: #2b2b2b; }
-      #menu #game-list button.hot { background: #f1f1ee; color: #2b2b2b; }
-      #menu #game-list button:focus-visible { outline: none; }
+      #menu .pick-list button::before { content: ''; width: 5px; height: 5px; border-radius: 50%; flex: none; }
+      #menu .pick-list button[aria-selected="true"] { color: #2b2b2b; }
+      #menu .pick-list button[aria-selected="true"]::before { background: #2b2b2b; }
+      #menu .pick-list button.hot { background: #f1f1ee; color: #2b2b2b; }
+      #menu .pick-list button:focus-visible { outline: none; }
       #menu #pause-btn {
         width: 26px; height: 26px; border-radius: 50%; background: #f1f1ee;
         font-size: 9px; line-height: 1; display: grid; place-items: center; padding: 0;
@@ -92,25 +98,30 @@
 
       /* phones and tablets: finger-sized controls, and a status line big enough to be the scoreboard */
       @media (pointer: coarse), (max-width: 640px) {
-        /* the game picker and pause share the first row; the role switch gets a full row of its own */
-        #menu { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 10px 12px 4px; max-width: 460px; width: 100%; margin: 0 auto; box-sizing: border-box; }
-        #menu #game-btn { width: 100%; justify-content: space-between; }
+        /* the two game pickers and pause share the first row; the role switch gets a full row of its own */
+        #menu { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; padding: 10px 12px 4px; max-width: 460px; width: 100%; margin: 0 auto; box-sizing: border-box; }
+        #menu .pick-btn { width: 100%; justify-content: space-between; }
         #modes { grid-column: 1 / -1; grid-row: 2; display: flex; }
         #modes[hidden] { display: none; }
         #menu .seg button { flex: 1; }
-        #game-list { right: 0; }
+        .pick-list { left: 0; }
+        .pick + .pick .pick-list { left: auto; right: 0; }
+        .pick-btn span { flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; line-height: 1.25; }
+        .pick-btn.here i { font-size: 10px; }
+        .pick-btn b { max-width: 100%; font-size: 12px; }
         #app { flex: none; margin-top: auto; }
         #status { margin-bottom: auto; }
         #menu button { font-size: 13px; }
         #menu button:hover { color: #8a8a8a; }
-        #menu #game-btn { height: 38px; padding: 0 12px 0 14px; border-radius: 11px; color: #2b2b2b; }
+        #menu .pick-btn { height: 42px; padding: 0 12px; border-radius: 11px; }
         .seg { border-radius: 11px; }
         #menu .seg button { padding: 9px 13px; border-radius: 9px; }
         #menu .seg button[aria-selected="true"] { color: #2b2b2b; }
-        #menu #pause-btn { width: 38px; height: 38px; font-size: 11px; }
+        #menu #pause-btn { width: 42px; height: 42px; font-size: 11px; }
         #menu #pause-btn svg { width: 14px; height: 14px; }
-        #game-list { top: 43px; max-height: min(420px, 62dvh); padding: 5px; border-radius: 12px; }
-        #menu #game-list button { padding: 12px 16px 12px 10px; font-size: 14px; border-radius: 9px; }
+        .pick-list { top: 47px; max-height: min(420px, 62dvh); padding: 5px; border-radius: 12px; }
+        .pick-list em { padding: 8px 16px 4px 23px; font-size: 11px; }
+        #menu .pick-list button { padding: 12px 16px 12px 10px; font-size: 14px; border-radius: 9px; }
         #status {
           position: static; flex: none; font-size: 12px; align-content: flex-start;
           height: 64px; padding: 10px 12px 12px; box-sizing: content-box; overflow: hidden;   /* always room for both rows, so the game never jumps */
@@ -121,7 +132,10 @@
       }
       @media (orientation: landscape) and (max-height: 480px) {
         #menu { padding-top: 6px; display: flex; max-width: none; }
-        #menu #game-btn { width: auto; }
+        #menu .pick-btn { width: auto; height: 34px; }
+        .pick-btn span { flex-direction: row; gap: 8px; }
+        #menu #pause-btn { width: 34px; height: 34px; }
+        .pick-list { top: 39px; }
         #modes { display: inline-flex; }
         #status { height: 28px; flex-wrap: nowrap; padding: 4px 12px 6px; }
         .hint, #status.over .hint { flex-basis: auto; margin: 0 0 0 6px; }
@@ -130,10 +144,6 @@
   </head>
   <body>
     <div id="menu">
-      <div class="pick" id="games">
-        <button id="game-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Game"></button>
-        <div id="game-list" role="listbox" aria-label="Game" hidden></div>
-      </div>
       <div class="seg" id="modes" role="tablist" aria-label="Mode"></div>
       <button id="pause-btn" aria-pressed="false" aria-label="Pause"></button>
     </div>

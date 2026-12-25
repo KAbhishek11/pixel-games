@@ -7,7 +7,7 @@ import { bowlingGame } from './games/bowling';
 import { soccerGame } from './games/soccer';
 import { badmintonGame } from './games/badminton';
 import { hockeyGame } from './games/hockey';
-import { padelGame, squashGame } from './games/courts';
+import { padelGame, pickleballGame, squashGame } from './games/courts';
 import { gilliGame } from './games/gilli';
 import { basketballGame } from './games/basketball';
 import { golfGame } from './games/golf';
@@ -16,14 +16,38 @@ import { volleyballGame } from './games/volleyball';
 import { khoKhoGame } from './games/khokho';
 import { iceHockeyGame } from './games/icehockey';
 import { divingGame } from './games/diving';
+import { sevenStonesGame } from './games/sevenstones';
+import { kabaddiGame } from './games/kabaddi';
+import { kanchaGame } from './games/kancha';
+import { dahiHandiGame } from './games/dahihandi';
+import { patangGame } from './games/patang';
+import { lattuGame } from './games/lattu';
+import { vallamKaliGame } from './games/vallamkali';
 
-/** Add future games here; the switcher at the top lists whatever is registered. */
 // Lucide icons (lucide.dev, ISC licence): play and pause, filled so they read at small sizes
 const svg = (body: string) => `<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 const ICON_PLAY = svg('<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/>');
 const ICON_PAUSE = svg('<rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/>');
 
-const GAMES: GameEntry[] = [...cricketGames, bowlingGame, soccerGame, hockeyGame, badmintonGame, padelGame, squashGame, gilliGame, basketballGame, golfGame, dartsGame, volleyballGame, khoKhoGame, iceHockeyGame, divingGame];
+/** The two dropdowns at the top: traditional Indian games, and everything else, each in groups of games that play alike. */
+interface Group { label: string; games: GameEntry[] }
+interface Shelf { id: string; label: string; groups: Group[]; games: GameEntry[] }
+const shelf = (id: string, label: string, groups: Group[]): Shelf => ({ id, label, groups, games: groups.flatMap((g) => g.games) });
+const SHELVES: Shelf[] = [
+  shelf('indian', 'Indian Games', [
+    { label: 'Team games', games: [sevenStonesGame, kabaddiGame, khoKhoGame] },
+    { label: 'Street games', games: [gilliGame, kanchaGame, lattuGame] },
+    { label: 'Festival games', games: [patangGame, dahiHandiGame, vallamKaliGame] },
+  ]),
+  shelf('sports', 'Sports', [
+    { label: 'Racket sports', games: [badmintonGame, padelGame, pickleballGame, squashGame] },
+    { label: 'Field sports', games: [...cricketGames, soccerGame, hockeyGame] },
+    { label: 'Ball courts', games: [basketballGame, volleyballGame] },
+    { label: 'Aim and throw', games: [bowlingGame, dartsGame, golfGame] },
+    { label: 'Ice and water', games: [iceHockeyGame, divingGame] },
+  ]),
+];
+const GAMES = SHELVES.flatMap((s) => s.games);
 
 const canvas = document.getElementById('stage') as HTMLCanvasElement;
 const screen = canvas.getContext('2d')!;
@@ -32,9 +56,6 @@ const menuEl = document.getElementById('menu') as HTMLDivElement;
 const buffer = document.createElement('canvas');
 buffer.width = W; buffer.height = H;
 const ctx = buffer.getContext('2d')!;
-const gamesEl = document.getElementById('games') as HTMLDivElement;
-const gameBtn = document.getElementById('game-btn') as HTMLButtonElement;
-const gameList = document.getElementById('game-list') as HTMLDivElement;
 const modesEl = document.getElementById('modes') as HTMLDivElement;
 const statusEl = document.getElementById('status') as HTMLDivElement;
 const pauseBtn = document.getElementById('pause-btn') as HTMLButtonElement;
@@ -113,40 +134,72 @@ function segment<T extends { id: string; label: string }>(el: HTMLElement, items
   }));
 }
 
-// ---- game picker: a dropdown, so the bar stays the same size however many games are added ----
+// ---- game pickers: a dropdown per shelf, so the bar stays the same size however many games are added ----
 let hot = 0;
+let openPick: Pick | null = null;
+interface Pick { shelf: Shelf; btn: HTMLButtonElement; list: HTMLDivElement }
+const picks: Pick[] = SHELVES.map((shelf) => {
+  const el = document.createElement('div'), btn = document.createElement('button'), list = document.createElement('div');
+  el.className = 'pick'; btn.className = 'pick-btn'; list.className = 'pick-list';
+  btn.setAttribute('aria-haspopup', 'listbox'); btn.setAttribute('aria-expanded', 'false');
+  list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', shelf.label); list.hidden = true;
+  el.append(btn, list);
+  menuEl.insertBefore(el, modesEl);
+  const p = { shelf, btn, list };
+  btn.addEventListener('click', () => { openGames(openPick === p ? null : p); btn.blur(); });
+  return p;
+});
+const optionsOf = (p: Pick) => [...p.list.querySelectorAll<HTMLElement>('button')];
 function setHot(i: number) {
-  const items = [...gameList.children] as HTMLElement[];
+  if (!openPick) return;
+  const items = optionsOf(openPick);
   hot = (i + items.length) % items.length;
   items.forEach((b, k) => b.classList.toggle('hot', k === hot));
   items[hot]?.scrollIntoView({ block: 'nearest' });
 }
-function openGames(open: boolean) {
-  gameList.hidden = !open;
-  gameBtn.setAttribute('aria-expanded', String(open));
-  if (open) setHot(GAMES.indexOf(current));
+/** Open one picker (closing the other), or close both. */
+function openGames(p: Pick | null) {
+  openPick = p;
+  for (const q of picks) { q.list.hidden = q !== p; q.btn.setAttribute('aria-expanded', String(q === p)); }
+  if (p) setHot(Math.max(0, p.shelf.games.indexOf(current)));
 }
 function fillGames() {
-  gameBtn.textContent = current.label;
-  gameList.replaceChildren(...GAMES.map((g, i) => {
-    const b = document.createElement('button');
-    b.textContent = g.label;
-    b.tabIndex = -1;
-    b.setAttribute('role', 'option');
-    b.setAttribute('aria-selected', String(g === current));
-    b.addEventListener('pointermove', () => setHot(i));
-    b.addEventListener('click', () => { openGames(false); if (g !== current) select(g.id, mode.id); });
-    return b;
-  }));
+  for (const p of picks) {
+    const here = p.shelf.games.includes(current);
+    // the shelf's name, and under it the game being played if it is one of these
+    const text = document.createElement('span'), name = document.createElement('i');
+    name.textContent = p.shelf.label; text.append(name);
+    if (here) { const b = document.createElement('b'); b.textContent = current.label; text.append(b); }
+    p.btn.replaceChildren(text);
+    p.btn.classList.toggle('here', here);
+    const option = (g: GameEntry) => {
+      const i = p.shelf.games.indexOf(g);
+      const b = document.createElement('button');
+      b.textContent = g.label;
+      b.tabIndex = -1;
+      b.setAttribute('role', 'option');
+      b.setAttribute('aria-selected', String(g === current));
+      b.addEventListener('pointermove', () => setHot(i));
+      b.addEventListener('click', () => { openGames(null); if (g !== current) select(g.id, mode.id); });
+      return b;
+    };
+    p.list.replaceChildren(...p.shelf.groups.map((g) => {
+      const el = document.createElement('div'), head = document.createElement('em');
+      el.setAttribute('role', 'group'); el.setAttribute('aria-label', g.label);
+      head.textContent = g.label; head.setAttribute('aria-hidden', 'true');
+      el.append(head, ...g.games.map(option));
+      return el;
+    }));
+  }
 }
-gameBtn.addEventListener('click', () => { openGames(!!gameList.hidden); gameBtn.blur(); });
-// while the list is open the keyboard drives it, not the game
+// while a list is open the keyboard drives it, not the game
 addEventListener('keydown', (e) => {
-  if (gameList.hidden) return;
+  if (!openPick) return;
   e.stopImmediatePropagation();
   if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { e.preventDefault(); setHot(hot + (e.code === 'ArrowDown' ? 1 : -1)); }
-  else if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); (gameList.children[hot] as HTMLElement).click(); }
-  else if (e.code === 'Escape' || e.code === 'Tab') openGames(false);
+  else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { e.preventDefault(); openGames(picks[(picks.indexOf(openPick) + 1) % picks.length]); }
+  else if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); optionsOf(openPick)[hot].click(); }
+  else if (e.code === 'Escape' || e.code === 'Tab') openGames(null);
 }, true);
 
 /** Switch game and/or mode. The mode you were in carries over to the next game when it has one. */
@@ -161,7 +214,6 @@ function select(gameId: string | null, modeId: string | null) {
   setPaused(false);
   fillGames();
   segment(modesEl, current.modes, mode, (m) => select(current.id, m.id));
-  gamesEl.hidden = GAMES.length < 2;
   modesEl.hidden = current.modes.length < 2;
   measure();
   camX = content.x + content.w / 2;
@@ -181,7 +233,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) setPa
 
 addEventListener('pointerdown', (e) => {
   if ((e.target as HTMLElement).closest('#menu')) return;
-  if (!gameList.hidden) { openGames(false); return; }   // a click outside just closes the list
+  if (openPick) { openGames(null); return; }   // a click outside just closes the list
   unlockAudio();
   if (paused) { setPaused(false); return; }   // this click only resumes, it doesn't swing or bowl
   game.onClick();

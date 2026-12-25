@@ -213,7 +213,7 @@ class Penalty implements Game {
   }
 
   private kick() {
-    sfx.thud();
+    sfx.kick();
     this.phase = 'fly'; this.t = 0;
     if (this.mode === 'kick') {
       const { y, z } = this.target;
@@ -241,10 +241,10 @@ class Penalty implements Game {
     this.results.push(mine);
     const v = SPOT / this.flyT;
     if (o === 'goal') { b.vu = -v * 0.5; b.vy = 0; b.vz = 0; }
-    else if (o === 'saved') { b.vu = 55; b.vy = (y >= this.diveY ? 1 : -1) * 45; b.vz = 40; sfx.thud(); }
+    else if (o === 'saved') { b.vu = 55; b.vy = (y >= this.diveY ? 1 : -1) * 45; b.vz = 40; sfx.catch(); }
     else { b.vu = -v; b.vy = (y / SPOT) * v; b.vz = 30; }
     this.msg = { text: o === 'goal' ? (this.mode === 'save' && this.dived ? 'TOO EARLY!' : 'GOAL!') : o === 'saved' ? 'SAVED!' : o === 'wide' ? 'WIDE!' : 'OVER!', color: mine ? '#ffe66b' : '#ffffff', t: 0 };
-    if (mine) { sfx.jingle(true); sfx.cheer(true); this.cheer = 1.5; } else sfx.jingle(false);
+    if (mine) { sfx.cheer(true); this.cheer = 1.5; } else sfx.boo();
     for (const p of this.others) if ((o === 'goal') === (p.team === 0)) p.hop = 1.2;
     if (o === 'goal') this.striker.hop = 1.2; else if (o === 'saved') this.keeper.hop = 0.01;
     this.phase = 'result'; this.t = 0;

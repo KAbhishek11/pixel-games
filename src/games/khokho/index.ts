@@ -116,7 +116,7 @@ class KhoKho implements Game {
     for (const r of this.runners) if (!r.out && r.y * sd > 0) { const d = Math.abs(r.x - seat.x); if (d < td) { td = d; target = r; } }
     this.dir = target ? (target.x >= seat.x ? 1 : -1) : (seat.x < 0 ? 1 : -1);
     this.khos++; this.shout = 0.6; this.shoutAt = [seat.x, seat.y];
-    sfx.whistle();
+    sfx.bump();
   }
 
   update(dt: number) {
@@ -133,7 +133,7 @@ class KhoKho implements Game {
       this.left = 0; this.phase = 'over'; this.t = 0;
       this.newBest = this.outs > this.best;
       if (this.newBest) { this.best = this.outs; localStorage.setItem('pg.khokho.best', String(this.best)); }
-      sfx.horn(); return;
+      sfx.fullTime(); sfx.dhol(true, 1.3); return;
     }
 
     // the chaser: always on, toward the runner nearest ahead on his side
@@ -188,7 +188,7 @@ class KhoKho implements Game {
         r.out = 0.01; this.outs++;
         r.pose = pose({ crouch: 3, armF: 0.2, armB: -0.2 });
         this.msg = say('OUT!', '#ffe66b', sx(r.x, r.y), sy(r.x, r.y) - 24);
-        sfx.thud(); sfx.cheer();
+        sfx.bump(); sfx.cheer();
         for (const s of this.seats) s.hop = 0;
       }
     }
