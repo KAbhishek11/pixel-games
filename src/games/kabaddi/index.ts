@@ -137,9 +137,9 @@ class Kabaddi implements Game {
     if (this.toGo() < 7) { this.queued = true; return; }              // a hair early still counts
     if (this.hand > 0) {
       if (this.at < 0.22 && this.r.x < -20) return;                  // a hair late does not send him home
-      this.setAct('home'); sfx.whoosh(); return;
+      this.setAct('home'); sfx.step(2); return;
     }
-    this.setAct('stumble'); sfx.whoosh();
+    this.setAct('stumble'); sfx.step(2);
     this.flash('TOO FAR', '#ffffff', this.r.x, this.r.y);
   }
   private spot(d: Defender): XY { return [d.x + GAP, d.y]; }

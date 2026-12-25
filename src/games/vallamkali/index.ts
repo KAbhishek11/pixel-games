@@ -204,7 +204,7 @@ class VallamKali implements Game {
     this.phase = 'over'; this.t = 0;
     this.newBest = this.points > this.best;
     if (this.newBest) { this.best = this.points; localStorage.setItem('pg.vallamkali.best', String(this.best)); }
-    sfx.dhol(this.newBest);
+    if (this.place === 3) sfx.dhol(this.newBest && this.heat >= 2);          // first or second in the final has already had its drum
   }
 
   // ---- drawing ---------------------------------------------------------------

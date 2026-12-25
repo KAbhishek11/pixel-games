@@ -174,7 +174,7 @@ export class Cricket implements Game {
     this.tArrive = this.now + (bx < HIT_X ? t1 + (HIT_X - bx) / (speed * 0.9) : (HIT_X - REL_X) / speed);
     this.phase = 'flight'; this.t = 0;
     this.autoJitter = rand(-0.22, 0.22) * Math.random();
-    sfx.whoosh();
+    sfx.step(1.8);                                                     // the front foot comes down as the arm goes over
   }
 
   /** Batting: the bat arrives. Timing against the ball decides everything. */
@@ -300,7 +300,9 @@ export class Cricket implements Game {
       case 'runup': {
         const u = clamp(this.t / RUNUP, 0, 1);
         const nx = lerp(-100, -46, u * (0.6 + 0.4 * u));
+        const stride = Math.floor(this.bowler.pose.step / Math.PI);
         this.bowler.pose.step += (nx - this.bowler.x) * 0.3;
+        if (Math.floor(this.bowler.pose.step / Math.PI) !== stride && u < 0.88) sfx.step(0.5 + 0.5 * u);
         this.bowler.x = nx; this.bowler.path = [];
         if (this.t >= RUNUP) this.release();
         break;
@@ -405,7 +407,7 @@ export class Cricket implements Game {
         b.vz = -b.vz * (pitch ? 0.62 : 0.5);
         const k = pitch ? 0.9 : 0.85;
         b.vx *= k; b.vy *= k;
-        sfx.bounce();
+        sfx.pitch(pitch ? 1 : 0.6);
         for (let i = 0; i < 4; i++) {
           this.particles.push({ x: b.x, y: b.y, z: 0, vx: rand(-25, 25), vy: rand(-25, 25), vz: rand(20, 50),
             life: 0.3, color: pitch ? '#efe2ba' : '#b6cf7a' });

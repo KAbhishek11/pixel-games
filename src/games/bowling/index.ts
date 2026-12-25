@@ -172,6 +172,7 @@ export class Bowling implements Game {
               const total = a.card.total();
               this.newBest = total > this.best;
               if (this.newBest) { this.best = total; localStorage.setItem('pg.bowling.best', String(total)); }
+              sfx.jingle(this.newBest || total >= 100);
             } else { a.card = new Card(10); a.phase = 'aim'; }
           }
           break;

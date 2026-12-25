@@ -120,7 +120,7 @@ class Basketball implements Game {
     b.x = me.x + ux * 1.5; b.y = me.y + uy * 1.5; b.z = 20;
     b.vx = (tx - b.x) / T; b.vy = (ty - b.y) / T; b.vz = (tz - b.z) / T + (GRAV * T) / 2;
     this.phase = 'flight'; this.t = 0; this.arrived = false; this.scored = false; this.bankDone = false; this.rimHits = 0;
-    me.jump = 0; sfx.whoosh();
+    me.jump = 0; sfx.jump();
   }
 
   private makeBasket(clean: boolean) {

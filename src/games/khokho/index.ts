@@ -21,7 +21,7 @@ const N = 8, GAP = 15, POLE = 68, FX = 80, FY = 34;
 const SEATS = Array.from({ length: N }, (_, i) => -((N - 1) * GAP) / 2 + i * GAP);
 const SIDE = (i: number): 1 | -1 => (i % 2 ? 1 : -1);    // which side seat i faces
 const KHO_DX = 16, REACH = 13, TAG = 3.2;
-const CHASE = 40, RUN = 33, TIME = 60;
+const CHASE = 40, RUN = 33, TIME = 60, GOOD_OUTS = 7;
 const TREES: [number, number, number, number][] = [[-70, -58, 0.7, 2], [86, 44, 0.55, 9], [-96, 24, 0.5, 17]];
 
 const CLAY = ['#d79a68', '#cc8f5d', '#c08354', '#b2774b'];
@@ -116,7 +116,7 @@ class KhoKho implements Game {
     for (const r of this.runners) if (!r.out && r.y * sd > 0) { const d = Math.abs(r.x - seat.x); if (d < td) { td = d; target = r; } }
     this.dir = target ? (target.x >= seat.x ? 1 : -1) : (seat.x < 0 ? 1 : -1);
     this.khos++; this.shout = 0.6; this.shoutAt = [seat.x, seat.y];
-    sfx.bump();
+    sfx.pat();
   }
 
   update(dt: number) {
@@ -133,7 +133,7 @@ class KhoKho implements Game {
       this.left = 0; this.phase = 'over'; this.t = 0;
       this.newBest = this.outs > this.best;
       if (this.newBest) { this.best = this.outs; localStorage.setItem('pg.khokho.best', String(this.best)); }
-      sfx.fullTime(); sfx.dhol(true, 1.3); return;
+      sfx.fullTime(); sfx.dhol(this.newBest || this.outs >= GOOD_OUTS, 1.3); return;
     }
 
     // the chaser: always on, toward the runner nearest ahead on his side

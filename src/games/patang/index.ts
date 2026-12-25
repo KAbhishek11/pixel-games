@@ -18,7 +18,7 @@ import { person, sareeWoman, kurtaMan, shade } from '../cricket/venue';
  */
 type Ctx = CanvasRenderingContext2D;
 type XY = [number, number];
-const DAY = 100, KITES = 3, STRANDS = 5;
+const DAY = 100, KITES = 3, STRANDS = 5, GOOD_CUTS = 5;
 const DEEP = 0.24;                                 // seconds after it draws taut in which a pull cuts two
 const CAM = { ax: 1, ay: -1, bx: 0.5, by: 0.5, ox: 240, oy: 270 };
 
@@ -242,10 +242,11 @@ class Patang implements Game {
     }
   }
   private finish() {
+    const justCut = this.phase === 'cut';                                                 // that cut has had its own drum
     this.phase = 'over'; this.t = 0;
     this.newBest = this.cuts > this.best;
     if (this.newBest) { this.best = this.cuts; localStorage.setItem('pg.patang.best', String(this.best)); }
-    sfx.dhol(this.newBest);
+    if (!justCut) sfx.dhol(this.newBest || this.cuts >= GOOD_CUTS);
   }
   /** The children in the street run after whatever is coming down. */
   private chase(dt: number) {

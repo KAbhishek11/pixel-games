@@ -20,6 +20,8 @@ const SWEET = 10;                         // height at which the danda meets the
 const DANDA = 5;                          // world units to one danda length
 const OUTS = 3;
 const T_PERFECT = 0.04, T_GOOD = 0.09, T_WEAK = 0.15;
+const REACT = 0.2, REACH = 3;             // the friend's reaction time, and how far they stretch for a catch
+const GOOD_SCORE = 60;                    // a good game: the end drum celebrates it
 
 const DIRT = ['#dcbd8e', '#d2b180', '#c7a473', '#ba9565'];
 const GRASS = ['#93b552', '#7ea546', '#68913b', '#537d32', '#3f672b', '#2f5024'];
@@ -114,7 +116,9 @@ class GilliDanda implements Game {
     this.newSpot();
   }
 
-  private newSpot() { this.spot = [HOME[0] - rand(62, 96), rand(-24, 24)]; }
+  /** How fast the friend runs for a catch: they warm to it as your score grows. */
+  private get pace() { return 26 + Math.min(10, this.score / 30); }
+  private newSpot() { this.spot = [HOME[0] - rand(46, 90), rand(-22, 22)]; }
   private say(text: string, color: string, x: number, y: number, z = 0, big = false) {
     this.msg = { text, color, t: 0, x: clamp(sx(x, y), 34, W - 34), y: sy(x, y, z) - 22, big };
   }
@@ -141,13 +145,15 @@ class GilliDanda implements Game {
     const err = this.t - this.pop.at, a = Math.abs(err);
     if (a >= T_WEAK) return;                                    // fresh air; it drops and you are out
     const q = a < T_PERFECT ? 2 : a < T_GOOD ? 1 : 0;
-    const d = q === 2 ? rand(108, 134) : q === 1 ? rand(68, 100) : rand(28, 52);
+    // the cleaner the hit, the further and flatter it goes; a mistimed one is skied, and hangs there to be caught
+    const u = q === 1 ? (a - T_PERFECT) / (T_GOOD - T_PERFECT) : (a - T_GOOD) / (T_WEAK - T_GOOD);
+    const d = q === 2 ? rand(108, 134) : (q === 1 ? lerp(100, 74, u) : lerp(52, 32, u)) + rand(-6, 6);
     const ang = clamp(err * 3.2 + rand(-0.07, 0.07), -0.3, 0.3);   // early pulls it one way, late the other
     const f = this.fly;
     f.x0 = this.g.x; f.y0 = this.g.y; f.d = d;
     f.x1 = HOME[0] - d * Math.cos(ang); f.y1 = d * Math.sin(ang);
-    f.T = 0.6 + d / 140; f.H = d * 0.2;
-    f.catchable = Math.hypot(f.x1 - this.friend.x, f.y1 - this.friend.y) < 22 * f.T + 3;
+    f.T = q === 2 ? 1.15 : q === 1 ? lerp(1, 1.1, u) : lerp(1.55, 2.05, u); f.H = q === 2 ? 26 : q === 1 ? 20 : lerp(42, 58, u);
+    f.catchable = Math.hypot(f.x1 - this.friend.x, f.y1 - this.friend.y) < this.pace * (f.T - REACT) + REACH;
     this.phase = 'fly'; this.t = 0;
     sfx.tock(q === 2 ? 1 : 0.7);
     if (q === 2) { this.say('CRACK!', '#ffe66b', this.boy.x, this.boy.y, 14, true); for (const k of this.kids) k.hop = 1 + Math.random() * 0.3; }
@@ -166,6 +172,7 @@ class GilliDanda implements Game {
       this.phase = 'over'; this.t = 0;
       this.newBest = this.score > this.best;
       if (this.newBest) { this.best = this.score; localStorage.setItem('pg.gilli.best', String(this.best)); }
+      sfx.dhol(this.newBest || this.score >= GOOD_SCORE);
     } else { this.phase = 'back'; this.t = 0; this.thrown = false; }
   }
 
@@ -194,7 +201,7 @@ class GilliDanda implements Game {
       case 'fly': {
         const s = clamp(this.t / f.T, 0, 1);
         g.x = lerp(f.x0, f.x1, s); g.y = lerp(f.y0, f.y1, s); g.z = SWEET * (1 - s) + 4 * f.H * s * (1 - s); g.spin += dt * 22;
-        frMoving = this.run(fr, f.x1, f.y1, f.catchable ? 30 : 22, dt);
+        frMoving = this.t > REACT && this.run(fr, f.x1, f.y1, this.pace, dt);
         if (f.catchable && s > 0.75) frPose = { armF: 2.8, armB: -2.8 };
         if (s >= 1) {
           this.t = 0;

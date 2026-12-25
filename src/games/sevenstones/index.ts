@@ -177,7 +177,7 @@ class SevenStones implements Game {
   private launch() {
     const { r, T } = this.lead(this.victim!);
     this.shoot('throw', [r.x, r.y, 6], T);
-    sfx.whoosh();
+    sfx.toss();
   }
 
   onClick() {
@@ -187,7 +187,7 @@ class SevenStones implements Game {
     }
     if (this.side === 'build') {
       if (this.phase === 'aim' && this.ball.m === 'held') this.toss(this.sweep(this.t));
-      else if (this.ringLeft() !== null && this.victim!.hop > AIR + LAND) { this.victim!.hop = 0; sfx.whoosh(); }
+      else if (this.ringLeft() !== null && this.victim!.hop > AIR + LAND) { this.victim!.hop = 0; sfx.step(2); }
     } else if (this.ready()) this.launch();
   }
 
@@ -197,7 +197,7 @@ class SevenStones implements Game {
   private toss(mark: number) {
     this.mark = mark; this.phase = 'toss'; this.t = 0;
     this.shoot('throw', [mark / 2, -mark / 2, 9], 0.42);
-    sfx.whoosh();
+    sfx.toss();
   }
   /** The ball reaches the pile. */
   private strike() {
@@ -259,7 +259,7 @@ class SevenStones implements Game {
     v.k = 'out'; v.down = 0.01; v.seat = TEAM - 1 - this.left; this.outs++; this.victim = null;
     this.flash('OUT!', this.side === 'field' ? '#ffe66b' : '#ff8a70', v.x, v.y, 26);
     sfx.bump();
-    if (this.side === 'field') { sfx.cheer(); this.cheer = 0; }
+    if (this.side === 'field') { sfx.cheer(); this.cheer = 0; } else if (this.left) sfx.groan();
     this.roll(v.x + rand(-12, 12), v.y + rand(-12, 12));
     if (!this.left) this.finish(this.side === 'field' ? 'ALL OUT!' : 'EVERYONE IS OUT', this.side === 'field');
   }
@@ -365,12 +365,13 @@ class SevenStones implements Game {
       b.z = lerp(b.a[2], b.b[2], k) + (b.m === 'loose' ? Math.abs(Math.sin(u * 9)) * 6 * (1 - u) : 0);
       if (u < 1) return;
       if (this.phase === 'toss') {
+        if (b.m === 'past') sfx.pitch(0.6);          // a miss drops in the dirt behind the pile
         if (b.m === 'throw') this.strike();
         else if (this.tries > 0) { this.phase = 'aim'; this.t = 0; this.lineUp(); }   // thrown back for another go
         else {                                     // three misses cost a builder
           const v = this.thrower()!;
           v.k = 'out'; v.down = 0.01; v.seat = TEAM - 1 - this.left; this.outs++;
-          if (this.left) { this.flash('THREE MISSES', '#ff8a70'); this.phase = 'aim'; this.t = 0; this.tries = 3; this.lineUp(); }
+          if (this.left) { this.flash('THREE MISSES', '#ff8a70'); sfx.groan(); this.phase = 'aim'; this.t = 0; this.tries = 3; this.lineUp(); }
           else this.finish('EVERYONE IS OUT', false);
         }
       } else if (b.m === 'throw') { if (this.phase === 'play' && this.victim) this.arrive(); else this.passOn(); }

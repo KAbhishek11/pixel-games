@@ -20,7 +20,7 @@ type Ctx = CanvasRenderingContext2D;
 type XY = [number, number];
 const CAM = { ax: 1, ay: -1, bx: 0.5, by: 0.5, ox: 250, oy: 222 };
 const R = 62, SIZE = 8.5;                          // the circle, and how close two tops are when they touch
-const ROUNDS = 8, TOPS = 3;
+const ROUNDS = 8, TOPS = 3, GOOD_SCORE = 15;
 const FROM: XY = [36, 136];                        // where you stand, at the near left
 const RANGE = Math.hypot(...FROM), AIM = 0.4;      // half the sweep of the aim, in radians
 const NEAR = RANGE - R - 14, FAR = RANGE + R + 14;
@@ -154,7 +154,7 @@ class Lattu implements Game {
     else if (this.phase === 'range' && this.t > 0.2) {
       this.to = this.spot(this.ang, this.reach()); this.from = [FROM[0] - 6, FROM[1] - 18];
       this.phase = 'fly'; this.t = 0; this.me = this.top(...this.from, MY_COL, LIFE, 0);
-      sfx.whoosh();
+      sfx.toss();
     } else if (this.phase === 'spin' && this.me && !this.me.gone) this.whip();
   }
   private startCue() {
@@ -278,7 +278,7 @@ class Lattu implements Game {
     this.phase = 'over'; this.t = 0; this.round = Math.min(this.round, ROUNDS - 1);
     this.newBest = this.score > this.best;
     if (this.newBest) { this.best = this.score; localStorage.setItem('pg.lattu.best', String(this.best)); }
-    sfx.dhol(this.newBest);
+    if (!this.won) sfx.dhol(this.newBest || this.score >= GOOD_SCORE);        // winning the last round has already had its drum
   }
 
   // ---- drawing ---------------------------------------------------------------

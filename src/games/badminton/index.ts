@@ -124,7 +124,9 @@ class Badminton implements Game {
 
   private startPoint(server: 'me' | 'cpu') {
     this.server = server; this.phase = 'serve'; this.t = 0; this.fl = null; this.rally = 0; this.swung = false;
-    this.me.x = 30; this.me.y = server === 'me' ? 6 : -4; this.cpu.x = -30; this.cpu.y = server === 'cpu' ? -6 : 4;
+    // served from the right when the server's score is even, from the left when it is odd, to the box diagonally opposite
+    const side = (this.score[server === 'me' ? 0 : 1] % 2 ? 1 : -1) * (server === 'me' ? 1 : -1);
+    this.me.x = 30; this.me.y = server === 'me' ? side * 6 : -side * 4; this.cpu.x = -30; this.cpu.y = server === 'cpu' ? side * 6 : -side * 4;
   }
 
   /** Where the shuttle is, s = 0..1 through its flight. It leaves fast and drops steeply, as a shuttle does. */
@@ -147,7 +149,7 @@ class Badminton implements Game {
     const r = Math.random(), smashP = serve ? 0 : afterWeak ? 0.6 : 0.14 + 0.03 * this.score[0];
     if (r < smashP) this.launch({ x0: x, y0: y, z0: 22, x1: rand(26, 46), y1: rand(-19, 19), T: 0.72, H: 0, to: 'me', smash: true });
     else if (!serve && r < smashP + 0.25) this.launch({ x0: x, y0: y, z0: 12, x1: rand(12, 22), y1: rand(-18, 18), T: 1.05, H: 22, to: 'me' });
-    else this.launch({ x0: x, y0: y, z0: 12, x1: rand(34, 56), y1: rand(-19, 19), T: 1.3, H: 40, to: 'me' });
+    else this.launch({ x0: x, y0: y, z0: 12, x1: rand(34, 56), y1: serve ? -Math.sign(y) * rand(3, 18) : rand(-19, 19), T: 1.3, H: 40, to: 'me' });
   }
 
   /** Your shot. How well you timed it decides what comes off the racket. */
@@ -161,7 +163,7 @@ class Badminton implements Game {
     } else if (q === 'perfect') this.launch({ ...base, x1: -54, y1: away, T: 0.95, H: 30, returns: Math.random() < 0.6 - tired });
     else if (q === 'weak' && Math.random() < 0.2) this.launch({ ...base, x1: 2, y1: y * 0.8, T: 0.55, H: 6, net: true });
     else if (q === 'weak') this.launch({ ...base, x1: rand(-34, -22), y1: clamp(this.cpu.y + rand(-6, 6), -18, 18), T: 1.35, H: 26, weak: true, returns: Math.random() < 0.98 });
-    else this.launch({ ...base, x1: rand(-52, -28), y1: rand(-18, 18), T: 1.2, H: 36, returns: Math.random() < 0.9 - tired });
+    else this.launch({ ...base, x1: rand(-52, -28), y1: q === 'serve' ? -Math.sign(y) * rand(3, 18) : rand(-18, 18), T: 1.2, H: 36, returns: Math.random() < 0.9 - tired });
   }
 
   private say(text: string, color: string, who: Body = this.me) {
@@ -183,13 +185,16 @@ class Badminton implements Game {
     if (this.phase === 'over') { if (this.t > 0.8) { sfx.blip(); this.score = [0, 0]; this.startPoint('me'); } return; }
     if (this.phase === 'serve' && this.server === 'me' && this.t > 0.3) { this.me.swing = 0; this.myShot('serve'); return; }
     const f = this.fl;
+    if (this.phase === 'point' && this.t < 0.4 && f?.to === 'me' && !this.swung) {      // a swing after it has landed
+      this.swung = true; this.me.swing = 0; sfx.whoosh(); this.say('TOO LATE', '#ffffff'); return;
+    }
     if (this.phase !== 'rally' || !f || f.to !== 'me' || this.swung) return;
     this.swung = true; this.me.swing = 0;
     const err = f.t - (f.T - LEAD), a = Math.abs(err);
     if (a < T_PERFECT) this.myShot('perfect');
     else if (a < T_GOOD) this.myShot('good');
     else if (a < T_WEAK) this.myShot('weak');
-    else this.say(err < 0 ? 'TOO EARLY' : 'TOO LATE', '#ffffff');
+    else { sfx.whoosh(); this.say(err < 0 ? 'TOO EARLY' : 'TOO LATE', '#ffffff'); }
   }
 
   private moveTo(b: Body, x: number, y: number, speed: number, dt: number) {
@@ -219,17 +224,17 @@ class Badminton implements Game {
       if (f.to === 'me') {
         goMe = [hx + 3, hy];
         if (this.auto && !this.swung && f.t >= f.T - LEAD + this.autoErr) this.onClick();
-        if (this.fl === f && s >= 1) this.point(1);
+        if (this.fl === f && s >= 1) { sfx.step(0.6); this.point(1, this.swung ? undefined : 'TOO LATE'); }
       } else {
         goCpu = [hx - 3, hy]; if (!f.returns) cpuSpeed = 45;
-        if (f.net && s >= 1) this.point(1, 'NET');
+        if (f.net && s >= 1) { sfx.shuttle(0.3); this.point(1, 'NET'); }
         else if (f.returns && f.t >= f.T - LEAD) this.cpuShot(false, f.weak);
-        else if (s >= 1) this.point(0);
+        else if (s >= 1) { sfx.step(0.6); this.point(0); }
       }
     } else if (this.phase === 'point') {
       this.sh.z = 0;
       if (this.t > 1.4) {
-        if (Math.max(...this.score) >= WIN) { this.phase = 'over'; this.t = 0; }
+        if (Math.max(...this.score) >= WIN) { this.phase = 'over'; this.t = 0; sfx.jingle(this.score[0] > this.score[1]); }
         else this.startPoint(this.server);
       }
     } else if (this.auto && this.t > 2.5) this.onClick();

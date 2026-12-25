@@ -3,6 +3,7 @@
  * each with a synthesised stand-in for when its file is missing or still loading.
  * Unlocked, and the clips fetched, on the first click.
  */
+const rand = (a: number, b: number) => a + Math.random() * (b - a);
 let ac: AudioContext | null = null;
 let master: GainNode | null = null;
 let noiseBuf: AudioBuffer | null = null;
@@ -32,13 +33,13 @@ export function unlockAudio() {
 /** Every clip and how many takes it has: public/sounds/<name>-<take>.m4a */
 const CLIPS = {
   // balls, bats and hands
-  kick: 3, stick: 3, puck: 2, boards: 1, skate: 2, bounce: 3, ball: 2, padel: 3, racket: 3, pickle: 3, shuttle: 3,
-  slap: 3, bump: 2, catch: 2, putt: 2, cup: 1, dart: 3, rim: 3, net: 2, wicket: 1, whoosh: 2,
+  kick: 3, stick: 3, puck: 2, boards: 1, skate: 2, bounce: 3, ball: 2, 'padel-ball': 3, 'squash-ball': 3, padel: 3, racket: 3, pickle: 3, shuttle: 3,
+  vball: 3, vpass: 3, jump: 2, catch: 2, putt: 3, cup: 2, dart: 3, 'dart-wall': 2, rim: 3, net: 2, wicket: 1, pitch: 3, step: 4,
   // wood, stone, glass, clay, water, bodies
   tock: 3, top: 3, 'top-spin': 1, pins: 2, pin: 3, roll: 1, thud: 3, tackle: 2, stone: 3, 'stones-fall': 1,
   marble: 3, pot: 1, flutter: 2, snip: 2, splash: 2, 'splash-big': 1, oar: 3,
   // people and music
-  roar: 2, hurray: 2, clap: 2, groan: 2, boo: 2, whistle: 1, drum: 2, 'dhol-win': 1, 'dhol-lose': 1, win: 1, lose: 1,
+  roar: 2, hurray: 2, clap: 2, applause: 2, groan: 2, boo: 2, whistle: 1, drum: 2, 'dhol-win': 1, 'dhol-lose': 1, win: 1, lose: 1,
 };
 type Clip = keyof typeof CLIPS;
 /** `at` = where the sound starts: AAC puts up to 50 ms of silence in front, and browsers differ on removing it. */
@@ -103,6 +104,30 @@ function play(name: Clip, g: number, o: { vary?: number; rate?: number; delay?: 
     src.stop(t + o.dur + 0.01);
   }
   return true;
+}
+
+/**
+ * A puff of moving air, for anything thrown or swung: noise through two soft low-passes that open and
+ * close again. No filter peak and no recording, so there is no pitch in it to ring or sound metallic.
+ */
+function air(dur: number, g: number, top: number) {
+  if (!ac || !noiseBuf) return;
+  const t = ac.currentTime, src = ac.createBufferSource(), low = ac.createBiquadFilter(), amp = ac.createGain();
+  src.buffer = noiseBuf; src.loop = true;
+  low.type = 'highpass'; low.frequency.value = 160; low.Q.value = -6;
+  let out: AudioNode = src.connect(low);
+  for (let i = 0; i < 2; i++) {
+    const f = ac.createBiquadFilter();
+    f.type = 'lowpass'; f.Q.value = -6;
+    f.frequency.setValueAtTime(top * 0.35, t);
+    f.frequency.linearRampToValueAtTime(top, t + dur * 0.4);
+    f.frequency.linearRampToValueAtTime(top * 0.3, t + dur);
+    out = out.connect(f);
+  }
+  const N = 32, curve = Float32Array.from({ length: N + 1 }, (_, i) => g * Math.sin(Math.PI * (i / N) ** 0.75) ** 2);
+  amp.gain.setValueCurveAtTime(curve, t, dur);
+  out.connect(amp).connect(master!);
+  src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.02);
 }
 
 function noise(dur: number, o: { f?: number; q?: number; g?: number; delay?: number; swell?: boolean } = {}) {
@@ -304,7 +329,7 @@ function peep(delay: number, dur: number) {
 export const sfx = {
   blip() { tone(660, 880, 0.06, { g: 0.04 }); },
   /** A basketball, or any big ball, on the floor. */
-  bounce() { if (play('bounce', 0.5)) return; tone(170, 80, 0.07, { type: 'sine', g: 0.22 }); noise(0.04, { f: 900, g: 0.06 }); },
+  bounce() { if (play('bounce', 0.3)) return; tone(170, 80, 0.07, { type: 'sine', g: 0.22 }); noise(0.04, { f: 900, g: 0.06 }); },
   /** Bat on ball. power 0..1 */
   hit(power = 1) { woodCrack(power); },
   wicket() {
@@ -312,6 +337,10 @@ export const sfx = {
     for (let i = 0; i < 4; i++) noise(0.05, { f: 1700 + 450 * i, q: 3, g: 0.2, delay: i * 0.045 });
     tone(480, 110, 0.32, { type: 'triangle', g: 0.1 });
   },
+  /** A cricket ball landing on turf: a short dry thud. v = how hard, 0..1. */
+  pitch(v = 1) { if (play('pitch', 0.45 * v)) return; tone(150, 90, 0.05, { type: 'sine', g: 0.2 * v }); noise(0.025, { f: 600, g: 0.07 * v }); },
+  /** A running footfall on grass. */
+  step(v = 1) { if (play('step', 0.2 * v, { vary: 0.08 })) return; noise(0.04, { f: 260, q: 0.8, g: 0.05 * v }); },
   /** The crowd: a stadium roar if big, else a few people going hurray. */
   cheer(big = false) { if (play(big ? 'roar' : 'hurray', big ? 0.4 : 0.27, { vary: 0.03, gap: 0.8 })) return; noise(big ? 1.5 : 0.9, { f: 1300, q: 0.5, g: big ? 0.14 : 0.08, swell: true }); },
   /** A scooter's toot. */
@@ -346,27 +375,34 @@ export const sfx = {
     if (play('pin', 0.35 * v, { vary: 0.12, gap: 0.03 })) return;
     clack(0, v * (0.5 + Math.random() * 0.3), 0.9);
   },
-  /** Racket strings on a shuttle: a short bright pop. */
-  shuttle(v = 1) { if (play('shuttle', 0.42 * v)) return; tone(1500, 600, 0.045, { type: 'triangle', g: 0.13 * v }); noise(0.02, { f: 3200, q: 1.5, g: 0.07 * v }); },
+  /** Racket strings on a shuttle: a soft short thwop. */
+  shuttle(v = 1) { if (play('shuttle', 0.42 * v)) return; tone(420, 260, 0.04, { type: 'sine', g: 0.12 * v }); noise(0.035, { f: 1500, q: 0.6, g: 0.1 * v }); },
   /** The referee. */
   whistle() { peep(0, 0.6); },
   /** Time up: two short blasts and a long one. */
   fullTime() { peep(0, 0.2); peep(0.3, 0.2); peep(0.6, 0.6); },
-  whoosh() { if (play('whoosh', 0.2, { vary: 0.1 })) return; noise(0.12, { f: 500, q: 0.8, g: 0.05 }); },
+  /** Something swung fast: a bat, a danda, a body through the air. */
+  whoosh() { air(rand(0.17, 0.21), 0.65, 1500); },
+  /** A ball or a top leaving the hand: shorter and quieter. */
+  toss() { air(rand(0.11, 0.14), 0.6, 1200); },
   /** Ball through a net: a soft rustle. */
-  swish() { if (play('net', 0.4)) return; noise(0.18, { f: 2600, q: 0.7, g: 0.06, swell: true }); },
+  swish() { if (play('net', 0.36)) return; noise(0.18, { f: 2600, q: 0.7, g: 0.06, swell: true }); },
   /** Basketball off the rim: mostly the thump of the ball, with a short dull clank from the iron. */
   rim() { if (play('rim', 0.36)) return; tone(230, 170, 0.14, { type: 'triangle', g: 0.14 }); noise(0.09, { f: 900, q: 0.8, g: 0.08 }); },
   /** Dart into a bristle board. */
-  dart() { if (play('dart', 0.5)) return; noise(0.03, { f: 1400, q: 2, g: 0.16 }); tone(220, 160, 0.04, { type: 'sine', g: 0.12 }); },
+  dart() { if (play('dart', 0.45)) return; noise(0.03, { f: 1400, q: 2, g: 0.16 }); tone(220, 160, 0.04, { type: 'sine', g: 0.12 }); },
+  /** A dart leaving the fingers: a light flick of air. */
+  dartThrow() { air(rand(0.07, 0.09), 0.45, 2000); },
+  /** A dart that missed the board. */
+  dartWall() { if (!play('dart-wall', 0.4)) this.thud(); },
   /** Stick on a puck. */
-  clack() { if (play('puck', 0.5)) return; noise(0.025, { f: 2400, q: 3, g: 0.2 }); tone(700, 500, 0.03, { type: 'triangle', g: 0.06 }); },
+  clack() { if (play('puck', 0.4)) return; noise(0.025, { f: 2400, q: 3, g: 0.2 }); tone(700, 500, 0.03, { type: 'triangle', g: 0.06 }); },
   /** A body entering the water; big = a belly flop. */
   splash(big = false) { if (play(big ? 'splash-big' : 'splash', big ? 0.65 : 0.45)) return; noise(big ? 0.9 : 0.5, { f: big ? 700 : 1100, q: 0.6, g: big ? 0.2 : 0.11 }); noise(0.3, { f: 3000, q: 0.8, g: 0.04, delay: 0.05 }); },
   /** A golf ball dropping into the cup. */
-  cup() { if (play('cup', 0.55)) return; tone(520, 300, 0.08, { type: 'sine', g: 0.14 }); tone(420, 260, 0.07, { type: 'sine', g: 0.1, delay: 0.09 }); },
+  cup() { if (play('cup', 0.4)) return; tone(520, 300, 0.08, { type: 'sine', g: 0.14 }); tone(420, 260, 0.07, { type: 'sine', g: 0.1, delay: 0.09 }); },
   /** Putter face on a golf ball. */
-  tap() { if (play('putt', 0.4)) return; tone(900, 700, 0.03, { type: 'triangle', g: 0.08 }); noise(0.015, { f: 2500, g: 0.05 }); },
+  tap(v = 1) { if (play('putt', 0.3 * v)) return; tone(900, 700, 0.03, { type: 'triangle', g: 0.08 }); noise(0.015, { f: 2500, g: 0.05 }); },
   /** Bodies hitting the mat in a tackle. */
   tackle() { if (!play('tackle', 0.6)) this.thud(); },
   /** Glass marble on glass marble, v = 0..1. */
@@ -378,9 +414,9 @@ export const sfx = {
   /** A kite string being cut. */
   snip() { if (!play('snip', 0.45)) this.tap(); },
   /** A wooden top set spinning off its string. */
-  topSpin() { if (!play('top-spin', 0.5)) this.whoosh(); },
+  topSpin() { if (!play('top-spin', 0.4)) this.whoosh(); },
   /** Two wooden tops knocking together, v = 0..1. */
-  topClash(v = 1) { if (!play('top', 0.2 + 0.35 * v)) this.clack(); },
+  topClash(v = 1) { if (!play('top', 0.15 + 0.27 * v)) this.clack(); },
   /** A bank of oars pulling through water. */
   oar() { if (!play('oar', 0.5)) this.splash(); },
   /** One stroke on a big Indian drum, v = 0..1. */
@@ -402,19 +438,27 @@ export const sfx = {
   /** A puck off the boards. */
   boards() { if (!play('boards', 0.5)) this.clack(); },
   /** Skates pushing off on ice. */
-  skate() { if (!play('skate', 0.3)) this.whoosh(); },
-  /** Racket on ball: a padel bat is a dull pock, squash strings ring, a pickleball paddle pops. */
+  skate() { if (!play('skate', 0.25)) this.whoosh(); },
+  /** Racket on ball: a padel bat is a dull pock, squash strings thwack, a pickleball paddle pops. */
   racket(kind: 'padel' | 'squash' | 'pickleball') { if (!play(kind === 'padel' ? 'padel' : kind === 'squash' ? 'racket' : 'pickle', 0.48)) { this.shuttle(0.7); this.thud(); } },
-  /** A small rubber ball off a floor or a wall. */
-  ballBounce(v = 1) { if (!play('ball', 0.4 * v)) this.bounce(); },
+  /** The ball off a floor or a wall: felt and rubber for padel, soft rubber for squash, hollow plastic for pickleball. */
+  ballBounce(kind: 'padel' | 'squash' | 'pickleball', v = 1) { if (!play(kind === 'padel' ? 'padel-ball' : kind === 'squash' ? 'squash-ball' : 'ball', 0.4 * v)) this.bounce(); },
   /** Open hand on a volleyball: a serve or a spike, v = 0..1. */
-  slap(v = 1) { if (!play('slap', 0.3 + 0.3 * v)) this.hit(v); },
-  /** A ball off the forearms or fingers, or a hand on a shoulder. */
-  bump(v = 1) { if (!play('bump', 0.5 * v)) this.bounce(); },
+  spike(v = 1) { if (!play('vball', 0.3 + 0.25 * v)) this.thud(); },
+  /** A volleyball off the forearms or fingers. */
+  volley(v = 1) { if (!play('vpass', 0.4 * v)) this.thud(); },
+  /** Shoes pushing off a wooden court. */
+  jump() { if (!play('jump', 0.25)) this.step(1); },
+  /** A hand on a shoulder or a body. */
+  bump(v = 1) { if (!play('vpass', 0.36 * v)) this.pat(2); },
+  /** A light pat on the back: a soft puff of cloth with no note in it. */
+  pat(v = 1) { noise(0.06, { f: 420, q: 0.4, g: 0.3 * v }); noise(0.02, { f: 1300, q: 0.4, g: 0.07 * v }); },
   /** Hard wood on hard wood, like danda on gilli, v = 0..1. */
-  tock(v = 1) { if (!play('tock', 0.25 + 0.35 * v)) this.hit(v); },
+  tock(v = 1) { if (!play('tock', 0.16 + 0.21 * v)) this.hit(v); },
   /** A small crowd clapping. */
   clap() { if (!play('clap', 0.26, { vary: 0.03, gap: 0.8 })) this.cheer(); },
+  /** Polite applause from a golf gallery. */
+  applause(v = 1) { if (!play('applause', 0.28 * v, { vary: 0.03, gap: 0.8 })) this.clap(); },
   /** The dhol's flourish at the end of an Indian game: a lively roll if won, a slow falling one if not. */
   dhol(up = true, delay = 0) { if (!play(up ? 'dhol-win' : 'dhol-lose', 0.6, { vary: 0.02, delay })) this.jingle(up); },
   /** A short marimba phrase, up for a win and down for a loss. */
